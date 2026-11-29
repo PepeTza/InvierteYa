@@ -181,7 +181,7 @@ ETIQUETAS_VAR = {
     "ahorro_mensual_rango": "Monto mensual apartable",
     "horizonte_anios": "Horizonte (¿para qué es?)",
     "objetivo": "Objetivo (3 frases)",
-    "reaccion_caida_20": "Reacción si $100 bajan a $80",
+    "reaccion_caida_20": r"Reacción si \$100 bajan a \$80",
     "experiencia_tipo": "Experiencia previa",
     "emergencia_200": "Imprevisto de $200",
     "dependientes": "Hogar (Tanda 2)",

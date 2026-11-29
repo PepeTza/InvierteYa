@@ -106,7 +106,7 @@
 - **Lámina 14 (Ética, Habeas Data y por qué NO blockchain — 50 s):**
   - **No vendemos datos individuales** (secreto bancario + Res. 001.21 + ética).
   - **Habeas Data (Constitución art. 28):** consentimiento separado (`PUT /consentimiento`), derecho de acceso (`GET /datos-personales`) y supresión/anonimización (`DELETE /datos-personales`, preservando solo el rastro contable LC/FT exigido al banco).
-  - **Por qué NO usamos blockchain:** (1) choca con el derecho de supresión (art. 28), (2) expone trazas bancarias confidenciales, (3) latencia y costo innecesarios para micro-aportes con un fiduciario regulado, y (4) nuestra cadena SHA-256 ya garantiza detección determinística de manipulaciones en $O(1)$.
+  - **Por qué NO usamos blockchain:** (1) choca con el derecho de supresión (art. 28), (2) expone trazas bancarias confidenciales, (3) latencia y costo innecesarios para micro-aportes con un fiduciario regulado, y (4) nuestra cadena SHA-256 registra cada evento en $O(1)$ y permite verificación determinística de manipulaciones en toda la cadena.
 
 ---
 
