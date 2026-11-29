@@ -47,8 +47,8 @@ un recordatorio de más que dejar perder el hábito de ahorro).
 
 | Modelo | Hiperparámetros | Umbral | Exactitud | Precisión | Recall (Abandona) | F1 | AUC-ROC | ¿Cumple metas? |
 |---|---|---:|---:|---:|---:|---:|---:|---|
-| Regresión logística | `C = 5,0` | 0,40 | 79,2% | 0,732 | **0,902** | 0,808 | 0,884 | ✅ |
-| **Gradient Boosting (`HistGradientBoosting`)** | `max_depth = 3`, `lr = 0,05` | **0,34** | **80,2%** | **0,756** | **0,874** | **0,811** | **0,886** | ✅ **Elegido** |
+| Regresión logística | `C = 5,0` | 0,40 | 79,2% | 0,732 | **0,902** | 0,808 | 0,884 | ✓ Sí |
+| **Gradient Boosting (`HistGradientBoosting`)** | `max_depth = 3`, `lr = 0,05` | **0,34** | **80,2%** | **0,756** | **0,874** | **0,811** | **0,886** | ✓ **Elegido** |
 
 - **Lectura de la matriz de confusión (5.000 usuarios en prueba):** 2.121 abandonos detectados
   correctamente (verdaderos positivos), 306 no detectados (falsos negativos), 1.887 activos correctamente
@@ -105,11 +105,11 @@ recall es algo mayor en ahorro bajo (`0,894` vs `0,819`) en proporción directa 
 
 | Meta | Resultado S3 (`regresion_logistica`, C=10) | Árbol de decisión (comparado) | ¿Cumple? |
 |---|---|---|---|
-| Exactitud ≥ 85% | **91,4%** | 86,5% | ✅ |
-| F1 por clase ≥ 0,80 | Conservador **0,913** · Moderado **0,921** · Agresivo **0,881** | 0,884 / 0,877 / **0,725** (❌) | ✅ |
-| 0 Conservador → Agresivo | **0** | 0 | ✅ |
-| AUC macro (OvR) | **0,986** | 0,932 | ✅ |
-| Revisión humana (< 60% prob.) | **4,6%** de los casos | 3,8% | ✅ |
+| Exactitud ≥ 85% | **91,4%** | 86,5% | ✓ Sí |
+| F1 por clase ≥ 0,80 | Conservador **0,913** · Moderado **0,921** · Agresivo **0,881** | 0,884 / 0,877 / **0,725** (✗) | ✓ Sí |
+| 0 Conservador → Agresivo | **0** | 0 | ✓ Sí |
+| AUC macro (OvR) | **0,986** | 0,932 | ✓ Sí |
+| Revisión humana (< 60% prob.) | **4,6%** de los casos | 3,8% | ✓ Sí |
 
 - **Precisión por clase:** Conservador `0,891` · Moderado `0,947` · Agresivo `0,832`.
 - **Recall por clase:** Conservador `0,937` · Moderado `0,896` · Agresivo `0,937`.
