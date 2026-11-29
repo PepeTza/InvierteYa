@@ -129,6 +129,7 @@ function Comparador({ fideicomisos, onQuitar }: { fideicomisos: Fideicomiso[]; o
 
 export default function ExplorarFideicomisos() {
   const { estado, ir, actualizar } = useApp()
+  const desdePortafolio = estado.origenExploracion === 'portafolio'
   const { error, ejecutar } = useLlamada()
   const [filtro, setFiltro] = useState<number | null>(null)
   const [comparar, setComparar] = useState<string[]>([])
@@ -164,16 +165,19 @@ export default function ExplorarFideicomisos() {
 
   return (
     <Plantilla
-      encabezado={<Encabezado onAtras={() => ir('perfil', -1)} pasoActual={3} totalPasos={5} />}
+      encabezado={<Encabezado onAtras={() => ir(desdePortafolio ? 'portafolio' : 'perfil', -1)} />}
       pie={<>
         <MensajeError mensaje={error} />
         <Boton onClick={() => ir('adhesion')} disabled={!catalogo?.fideicomisos.length}>
           Continuar con el recomendado
         </Boton>
+        {desdePortafolio && (
+          <Boton variante="secundario" onClick={() => ir('portafolio')}>Volver al portafolio</Boton>
+        )}
       </>}
     >
       <div className="space-y-6 pt-2">
-        <Titulo sub="Cinco fideicomisos del banco, con la idoneidad calculada para tu perfil.">
+        <Titulo sub="Opcional · compara cinco fideicomisos según tu perfil. Puedes invertir ahora o volver después.">
           Explora dónde invertir
         </Titulo>
 

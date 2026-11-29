@@ -139,10 +139,10 @@ export default function Cuestionario() {
 
   return (
     <div className="flex h-full flex-col">
-      <Encabezado onAtras={actual > 0 && !enviando ? atras : undefined} pasoActual={2} totalPasos={5} />
+      <Encabezado onAtras={actual > 0 && !enviando ? atras : undefined} pasoActual={2} totalPasos={3} />
       <div className="px-6 pt-2 @2xl:mx-auto @2xl:w-full @2xl:max-w-[920px] @2xl:px-8">
         <div className="flex items-center justify-between text-sm font-semibold">
-          <span className="text-marca">Conozcamos tu estilo · Tanda 1 de 2</span>
+          <span className="text-marca">Perfil de riesgo · 6 preguntas breves</span>
           <span className="cifra text-suave">{Math.min(actual + 1, TOTAL)} / {TOTAL}</span>
         </div>
       </div>

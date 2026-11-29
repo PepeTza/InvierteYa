@@ -149,8 +149,11 @@ export default function Tarjeta() {
     const info = MEDIOS_PAGO[estado.medioPago.medio]
     const Icono = info.icono
     return (
-      <Plantilla encabezado={<Encabezado pasoActual={4} totalPasos={5} />}
-        pie={<Boton onClick={() => ir('aporte')}>Hacer mi primer aporte <ArrowRight className="size-5" /></Boton>}>
+      <Plantilla encabezado={<Encabezado onAtras={() => ir('portafolio', -1)} />}
+        pie={<>
+          <Boton onClick={() => ir('aporte')}>Hacer mi primer aporte <ArrowRight className="size-5" /></Boton>
+          <Boton variante="secundario" onClick={() => ir('portafolio')}>Ir al portafolio</Boton>
+        </>}>
         <div className="mx-auto flex max-w-md flex-col items-center gap-6 pt-10 text-center">
           <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 15 }}
             className="grid size-20 place-items-center rounded-full bg-marca text-white">
@@ -175,7 +178,7 @@ export default function Tarjeta() {
 
   return (
     <Plantilla
-      encabezado={<Encabezado onAtras={() => ir('adhesion', -1)} pasoActual={4} totalPasos={5} />}
+      encabezado={<Encabezado onAtras={() => ir('adhesion', -1)} />}
       pie={<>
         <MensajeError mensaje={error} />
         <Boton onClick={guardar} cargando={cargando} icono={<Lock className="size-4.5" />}>Guardar método de pago</Boton>

@@ -157,10 +157,14 @@ export default function Perfil() {
 
   return (
     <Plantilla
-      encabezado={<Encabezado pasoActual={2} totalPasos={5} />}
+      encabezado={<Encabezado pasoActual={2} totalPasos={3} />}
       pie={<>
         <MensajeError mensaje={error} />
-        <Boton onClick={() => ir('explorar')}>Explorar fideicomisos</Boton>
+        <Boton onClick={() => ir('portafolio')}>Ir a mi portafolio</Boton>
+        <Boton variante="secundario" onClick={() => {
+          actualizar({ origenExploracion: 'onboarding' })
+          ir('explorar')
+        }}>Seguir guía (opcional)</Boton>
       </>}
     >
       <div className="space-y-6 pt-2 @3xl:grid @3xl:grid-cols-[0.9fr_1.1fr] @3xl:items-start @3xl:gap-8 @3xl:space-y-0">
@@ -224,6 +228,11 @@ export default function Perfil() {
               <p className="text-[11px] text-suave">{r.nota_rendimiento}</p>
             </motion.section>
           )}
+
+          <motion.section {...aparecer(5)} className="rounded-2xl bg-marca-suave p-4 text-sm">
+            <p className="flex items-center gap-2 font-bold text-marca-fuerte"><Check className="size-4" /> Lo obligatorio ya terminó.</p>
+            <p className="mt-1 text-suave">Ahora puedes abrir tu portafolio o seguir una guía opcional para explorar, contratar y aportar.</p>
+          </motion.section>
 
           <TarjetaTutor leccion={r.leccion} retraso={0.6} />
 

@@ -81,7 +81,7 @@ export default function Tanda2() {
     >
       <div className="space-y-6 pt-4">
         <div className="flex items-center gap-2 text-sm font-bold text-marca">
-          <BrainCircuit className="size-4" /> Afinemos tu perfil · Tanda 2 de 2
+          <BrainCircuit className="size-4" /> Afinemos tu perfil · Parte 2 de 2
         </div>
         <Titulo sub="Tres preguntas cortas. Es opcional y no mueve tu dinero.">Conozcamos un poco más</Titulo>
         <p className="cifra text-xs font-semibold text-suave">{paso + 1} / {PREGUNTAS_TANDA2.length}</p>

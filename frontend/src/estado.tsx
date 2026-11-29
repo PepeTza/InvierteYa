@@ -10,13 +10,16 @@ export type Pantalla =
   | 'explorar' | 'adhesion' | 'tarjeta' | 'aporte' | 'resultado'
   | 'portafolio' | 'tanda2'
 
-// Pasos visibles en la barra de progreso del registro (S3: el fideicomiso es un paso aparte).
 export const PASOS_REGISTRO: { pantallas: Pantalla[]; nombre: string }[] = [
   { pantallas: ['registro'], nombre: 'Cuenta' },
   { pantallas: ['kyc'], nombre: 'Identidad' },
   { pantallas: ['cuestionario', 'perfil'], nombre: 'Perfil' },
-  { pantallas: ['explorar', 'adhesion'], nombre: 'Fideicomiso' },
-  { pantallas: ['tarjeta'], nombre: 'Pago' },
+]
+
+export const PASOS_EXTRA: { pantallas: Pantalla[]; nombre: string; detalle: string }[] = [
+  { pantallas: ['explorar'], nombre: 'Explorar', detalle: 'Compara sin compromiso' },
+  { pantallas: ['adhesion'], nombre: 'Contrato', detalle: 'Solo si decides invertir' },
+  { pantallas: ['tarjeta', 'aporte', 'resultado'], nombre: 'Primer aporte', detalle: 'Paga y reparte tu inversión' },
 ]
 
 export interface MedioPagoGuardado {
@@ -43,6 +46,7 @@ export interface Estado {
   perfil?: ResultadoPerfil
   revision?: Revision
   catalogo?: Catalogo
+  origenExploracion: 'onboarding' | 'portafolio'
   fideicomisoElegido?: string
   adhesion?: ResultadoAdhesion
   leccionAdhesion?: Leccion | null
@@ -56,9 +60,9 @@ export interface Estado {
 
 const INICIAL: Estado = {
   pantalla: 'bienvenida', direccion: 1, respuestas: {}, preguntaActual: 0,
-  aportes: [], simularInactivo: false,
+  origenExploracion: 'onboarding', aportes: [], simularInactivo: false,
 }
-const CLAVE = 'invierteya.estado.v2'
+const CLAVE = 'invierteya.estado.v3'
 
 function leer(): Estado {
   try {

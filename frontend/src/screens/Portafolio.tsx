@@ -222,7 +222,7 @@ export default function Portafolio() {
         <Database className="size-4" /> Ver mis datos (habeas data · art. 28)
       </button>
       <button onClick={() => ir('tanda2')} className="flex w-full items-center justify-center gap-1.5 rounded-2xl bg-lima-suave p-3 text-xs font-bold text-marca-fuerte transition hover:bg-lima">
-        <BrainCircuit className="size-4" /> Afinar mi perfil (Tanda 2)
+        <BrainCircuit className="size-4" /> Afinar mi perfil (parte 2)
       </button>
       <p className="text-[11px] leading-relaxed text-suave">Puedes retirar el consentimiento cuando quieras. Nunca vendemos datos individuales.</p>
     </div>

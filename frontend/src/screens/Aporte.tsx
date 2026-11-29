@@ -23,6 +23,7 @@ export default function Aporte() {
   const [texto, setTexto] = useState('40')
   const campo = useRef<HTMLInputElement>(null)
   const monto = Number(texto.replace(',', '.')) || 0
+  const sinMedio = !estado.medioPago
   const medio: MedioPago = estado.medioPago?.medio ?? 'TARJETA'
   const infoMedio = MEDIOS_PAGO[medio]
   const IconoMedio = infoMedio.icono
@@ -50,13 +51,14 @@ export default function Aporte() {
   })
   const comision = monto * 0.01
   const recargo = medio === 'TARJETA' ? monto * 0.02 : 0
-  const valido = monto >= 5 && monto <= MAX && suma === 100 && distribucion.length > 0 && tramosInvalidos.length === 0
+  const valido = !sinMedio && monto >= 5 && monto <= MAX && suma === 100 && distribucion.length > 0 && tramosInvalidos.length === 0
 
   function cambiar(id: string, valor: number) {
     setPorcentajes(p => ({ ...p, [id]: Math.max(0, Math.min(100, Math.round(valor))) }))
   }
 
   function invertir() {
+    if (sinMedio || !valido) return
     actualizar({ enCurso: { monto, clave: crypto.randomUUID(), distribucion, medioPago: medio } })
     ir('resultado')
   }
@@ -83,12 +85,19 @@ export default function Aporte() {
         {!valido && suma !== 100 && (
           <p className="text-center text-xs font-semibold text-error">El reparto debe sumar exactamente 100% (va en {suma}%).</p>
         )}
-        <Boton onClick={invertir} disabled={!valido}>
-          Invertir {valido ? dinero(monto) : ''}
-        </Boton>
+        {sinMedio
+          ? <Boton onClick={() => ir('tarjeta')}>Agregar método de pago</Boton>
+          : <Boton onClick={invertir} disabled={!valido}>
+            Invertir {valido ? dinero(monto) : ''}
+          </Boton>}
       </>}
     >
       <div className="space-y-6 pt-2 @3xl:grid @3xl:grid-cols-[1.05fr_1fr] @3xl:items-start @3xl:gap-8 @3xl:space-y-0">
+        {sinMedio && (
+          <p className="flex items-center gap-2 rounded-2xl bg-aviso-suave p-3 text-sm text-aviso @3xl:col-span-2">
+            <Info className="size-4 shrink-0" /> Agrega un método de pago antes de invertir. Es un paso opcional.
+          </p>
+        )}
         <div className="space-y-6">
           <motion.h1 {...aparecer(0)} className="text-[26px] font-extrabold tracking-tight">
             {esPrimero ? 'Tu primer aporte' : '¿Cuánto quieres invertir?'}

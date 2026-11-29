@@ -179,10 +179,13 @@ export default function PanelDemo({ onCerrar, vista, onVista }: {
               onClick={() => actualizar({ respuestas: RESPUESTAS_MARIA_S3, preguntaActual: PREGUNTAS_TANDA1.length })}
               className="flex w-full items-center gap-2 rounded-xl border border-borde px-3 py-2.5 text-left text-xs font-semibold transition enabled:hover:border-marca enabled:hover:bg-marca-suave disabled:opacity-50">
               <BookOpen className="size-4 text-marca" />
-              Tanda 1 como María
+              Cuestionario como María
               {!enCuestionario && <span className="ml-auto font-normal text-suave">(en el cuestionario)</span>}
             </button>
-            <button disabled={!estado.perfil} onClick={() => ir('explorar')}
+            <button disabled={!estado.perfil} onClick={() => {
+              actualizar({ origenExploracion: 'portafolio' })
+              ir('explorar')
+            }}
               className="flex w-full items-center gap-2 rounded-xl border border-borde px-3 py-2.5 text-left text-xs font-semibold transition enabled:hover:border-marca enabled:hover:bg-marca-suave disabled:opacity-50">
               <GitCompareArrows className="size-4 text-marca" /> Ir al catálogo y comparar
             </button>
@@ -199,7 +202,7 @@ export default function PanelDemo({ onCerrar, vista, onVista }: {
             </button>
             <button disabled={estado.aportes.length === 0} onClick={() => ir('tanda2')}
               className="flex w-full items-center gap-2 rounded-xl border border-borde px-3 py-2.5 text-left text-xs font-semibold transition enabled:hover:border-marca enabled:hover:bg-marca-suave disabled:opacity-50">
-              <BrainCircuit className="size-4 text-marca" /> Afinar perfil (Tanda 2)
+              <BrainCircuit className="size-4 text-marca" /> Afinar perfil (parte 2)
               {estado.aportes.length === 0 && <span className="ml-auto font-normal text-suave">(tras aportar)</span>}
             </button>
             <a href="/docs" target="_blank" rel="noreferrer"

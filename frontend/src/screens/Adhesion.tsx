@@ -76,10 +76,11 @@ export default function Adhesion() {
 
   if (firmada || yaFirmada) {
     return (
-      <Plantilla encabezado={<Encabezado pasoActual={3} totalPasos={5} />}
+      <Plantilla encabezado={<Encabezado onAtras={() => ir('portafolio', -1)} />}
         pie={<>
           <MensajeError mensaje={error} />
           <Boton onClick={() => ir('tarjeta')}>Agregar método de pago</Boton>
+          <Boton variante="secundario" onClick={() => ir('portafolio')}>Ir al portafolio</Boton>
         </>}>
         <div className="flex flex-col items-center gap-6 pt-8 text-center">
           <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 15 }}
@@ -125,7 +126,7 @@ export default function Adhesion() {
 
   return (
     <Plantilla
-      encabezado={<Encabezado onAtras={() => ir('explorar', -1)} pasoActual={3} totalPasos={5} />}
+      encabezado={<Encabezado onAtras={() => ir('explorar', -1)} />}
       pie={<>
         <MensajeError mensaje={error} />
         <Boton onClick={firmar} disabled={!acepta || !fideicomiso || (fideicomiso?.requiere_confirmacion_riesgo && !confirmaRiesgo)}
