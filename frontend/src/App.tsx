@@ -11,33 +11,37 @@ import Registro from './screens/Registro'
 import Kyc from './screens/Kyc'
 import Cuestionario from './screens/Cuestionario'
 import Perfil from './screens/Perfil'
+import ExplorarFideicomisos from './screens/ExplorarFideicomisos'
 import Adhesion from './screens/Adhesion'
 import Tarjeta from './screens/Tarjeta'
 import Aporte from './screens/Aporte'
 import Resultado from './screens/Resultado'
 import Portafolio from './screens/Portafolio'
+import Tanda2 from './screens/Tanda2'
 
 const PANTALLAS: Record<Pantalla, ComponentType> = {
   bienvenida: Bienvenida, registro: Registro, kyc: Kyc, cuestionario: Cuestionario, perfil: Perfil,
-  adhesion: Adhesion, tarjeta: Tarjeta, aporte: Aporte, resultado: Resultado, portafolio: Portafolio,
+  explorar: ExplorarFideicomisos, adhesion: Adhesion, tarjeta: Tarjeta,
+  aporte: Aporte, resultado: Resultado, portafolio: Portafolio, tanda2: Tanda2,
 }
 
 // Ruta que se muestra en la barra de direcciones de la versión web.
 const RUTAS: Record<Pantalla, string> = {
   bienvenida: '', registro: 'registro', kyc: 'verificacion', cuestionario: 'perfil/cuestionario',
-  perfil: 'perfil', adhesion: 'contrato', tarjeta: 'metodo-de-pago', aporte: 'aportar',
-  resultado: 'aportar/estado', portafolio: 'portafolio',
+  perfil: 'perfil', tanda2: 'perfil/afinar', explorar: 'fideicomisos', adhesion: 'contrato',
+  tarjeta: 'metodo-de-pago', aporte: 'aportar', resultado: 'aportar/estado', portafolio: 'portafolio',
 }
 
 // Mapa del flujo: ayuda a la audiencia a ubicarse durante la demo.
 const FLUJO: { nombre: string; corto: string; pantallas: Pantalla[] }[] = [
   { nombre: 'Registro', corto: 'Registro', pantallas: ['bienvenida', 'registro'] },
   { nombre: 'Verificación KYC', corto: 'KYC', pantallas: ['kyc'] },
-  { nombre: 'Perfil de riesgo + tutor', corto: 'Perfil', pantallas: ['cuestionario', 'perfil'] },
+  { nombre: 'Perfil en 2 tandas + tutor', corto: 'Perfil', pantallas: ['cuestionario', 'perfil', 'tanda2'] },
+  { nombre: 'Explorar fideicomisos', corto: 'Catálogo', pantallas: ['explorar'] },
   { nombre: 'Contrato de adhesión', corto: 'Contrato', pantallas: ['adhesion'] },
-  { nombre: 'Tarjeta (pasarela)', corto: 'Tarjeta', pantallas: ['tarjeta'] },
-  { nombre: 'Aporte: autorización y captura', corto: 'Aporte', pantallas: ['aporte', 'resultado'] },
-  { nombre: 'Portafolio', corto: 'Portafolio', pantallas: ['portafolio'] },
+  { nombre: 'Método de pago (pasarela)', corto: 'Pago', pantallas: ['tarjeta'] },
+  { nombre: 'Aporte repartido y captura', corto: 'Aporte', pantallas: ['aporte', 'resultado'] },
+  { nombre: 'Portafolio + IA + datos', corto: 'Portafolio', pantallas: ['portafolio'] },
 ]
 
 // Tamaños de diseño. En ventanas chicas el marco se ESCALA completo para que nada quede cortado.
@@ -90,7 +94,7 @@ function MapaFlujo({ actual, horizontal = false }: { actual: Pantalla; horizonta
     <div className="max-w-64 space-y-8">
       <div className="space-y-2">
         <Logo />
-        <p className="text-sm text-suave">Prototipo navegable · Sesión 2 · Equipo D</p>
+        <p className="text-sm text-suave">Prototipo navegable · Sesión 3 · Equipo D</p>
       </div>
       <ol className="space-y-1">
         {FLUJO.map((f, i) => (
@@ -175,14 +179,15 @@ function Telefono({ escala }: { escala: number }) {
 
 // ------------------------------------------------------------------ vista web
 // Pasos del registro: en la web llevan una columna lateral con el progreso y el "por qué".
-const ONBOARDING: Pantalla[] = ['registro', 'kyc', 'cuestionario', 'perfil', 'adhesion', 'tarjeta']
+const ONBOARDING: Pantalla[] = ['registro', 'kyc', 'cuestionario', 'perfil', 'explorar', 'adhesion', 'tarjeta']
 
 const POR_QUE: Record<string, string[]> = {
   Cuenta: ['Solo usamos tu correo para avisarte de tus aportes.', 'Tus datos viajan cifrados.'],
-  Identidad: ['Lo exige la normativa (prevención LC/FT).', 'El banco fiduciario recibe el resultado.'],
-  Perfil: ['10 preguntas, unos 2 minutos.', 'Define cuánto riesgo te conviene.', 'Tu tutor te explica el resultado.'],
-  Contrato: ['Tu dinero queda en un fideicomiso a tu nombre.', 'Lo administra un banco regulado.'],
-  Pago: ['La pasarela guarda tu tarjeta.', 'InvierteYa solo recibe un token.'],
+  Identidad: ['Lo exige la normativa (prevención LC/FT).', 'La edad sale del KYC: no la volvemos a preguntar.'],
+  Perfil: ['6 preguntas cotidianas en la Tanda 1.', 'Puedes decir “Prefiero no decirlo”.', 'Un asesor revisa si baja la confianza.'],
+  Fideicomiso: ['Cinco fideicomisos del banco, etiquetados por idoneidad.', 'Rendimientos simulados, nunca garantizados.'],
+  Contrato: ['Tu dinero queda en un fideicomiso a tu nombre.', 'Si excede tu perfil, firmas una confirmación expresa.'],
+  Pago: ['Tarjeta: 1% + 2% de recargo.', 'Pago Móvil: 1% + 0%; InvierteYa solo recibe un token.'],
 }
 
 function LateralRegistro() {
@@ -231,7 +236,7 @@ function LateralRegistro() {
 function BarraSitio() {
   const { estado, ir } = useApp()
   const paso = PASOS_REGISTRO.findIndex(p => p.pantallas.includes(estado.pantalla))
-  const conCuenta = Boolean(estado.tarjeta) && paso < 0 && estado.pantalla !== 'bienvenida'
+  const conCuenta = Boolean(estado.medioPago) && paso < 0 && estado.pantalla !== 'bienvenida'
   const nombre = estado.usuario?.nombre ?? ''
   const iniciales = nombre.split(' ').map(p => p[0]).slice(0, 2).join('')
 
@@ -247,7 +252,7 @@ function BarraSitio() {
       )}
       {conCuenta && (
         <nav className="flex items-center gap-1 text-sm font-semibold">
-          {([['portafolio', 'Mi portafolio'], ['aporte', 'Aportar']] as const).map(([p, texto]) => {
+          {([['portafolio', 'Mi portafolio'], ['explorar', 'Explorar'], ['aporte', 'Aportar']] as const).map(([p, texto]) => {
             const activo = estado.pantalla === p || (p === 'aporte' && estado.pantalla === 'resultado')
             return (
               <button key={p} onClick={() => ir(p)}
@@ -353,7 +358,7 @@ export default function App() {
           <div className="flex min-h-dvh flex-col items-center justify-center px-4 pb-4">
             <div className="flex h-16 w-full items-center gap-4" style={{ maxWidth: WEB.ancho * escalaWeb + PANEL + SEPARACION }}>
               <Logo tamano="sm" />
-              <span className="hidden text-xs text-suave 2xl:inline">Prototipo navegable · Sesión 2 · Equipo D</span>
+              <span className="hidden text-xs text-suave 2xl:inline">Prototipo navegable · Sesión 3 · Equipo D</span>
               <div className="ml-auto"><MapaFlujo actual={estado.pantalla} horizontal /></div>
             </div>
             <div className="flex items-start" style={{ gap: SEPARACION }}>{marco}{panel}</div>

@@ -1,12 +1,12 @@
 import { AnimatePresence, motion } from 'motion/react'
 import {
-  BookOpen, CalendarCheck, Check, ChevronDown, ExternalLink, FlaskConical, Monitor, RotateCcw, Smartphone,
-  Sparkles, X, Zap,
+  BookOpen, BrainCircuit, CalendarCheck, Check, ChevronDown, ExternalLink, FileSignature, FlaskConical,
+  GitCompareArrows, Monitor, RotateCcw, Smartphone, Sparkles, Wallet, X, Zap,
 } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useApp } from '../estado'
 import { api, type ResultadoCierre } from '../lib/api'
-import { dinero, ESCENARIOS, PREGUNTAS, RESPUESTAS_MARIA } from '../lib/datos'
+import { dinero, ESCENARIOS, PREGUNTAS_TANDA1, RESPUESTAS_MARIA_S3 } from '../lib/datos'
 import { cx } from './ui'
 
 const NIVELES = ['Pagos vs. liquidación de la pasarela', 'Aportes vs. abono al fideicomiso', 'Unidades vs. custodia (CVV)']
@@ -63,7 +63,7 @@ function SelectorVista({ vista, onVista }: { vista: Vista; onVista: (v: Vista) =
 export default function PanelDemo({ onCerrar, vista, onVista }: {
   onCerrar?: () => void; vista?: Vista; onVista?: (v: Vista) => void
 }) {
-  const { estado, actualizar, reiniciar } = useApp()
+  const { estado, ir, actualizar, reiniciar } = useApp()
   const [confirmando, setConfirmando] = useState(false)
   const temporizador = useRef<number | undefined>(undefined)
   // Escenario elegido para el PRÓXIMO pago (null = resultado aleatorio de la pasarela).
@@ -81,6 +81,27 @@ export default function PanelDemo({ onCerrar, vista, onVista }: {
     } catch (e) { setError((e as Error).message) }
   }
 
+  async function alternarMedio() {
+    const medio = estado.medioPago?.medio === 'TARJETA' ? 'PAGO_MOVIL' : 'TARJETA'
+    const referencia = medio === 'TARJETA' ? '4111111111111111' : '04241234567'
+    try {
+      const r = await api.tokenizar(referencia)
+      actualizar({ medioPago: {
+        token: r.token, medio, ultimos4: referencia.slice(-4),
+        marca: medio === 'TARJETA' ? 'Visa' : 'Pago Móvil',
+      } })
+    } catch (e) { setError((e as Error).message) }
+  }
+
+  async function firmarRf() {
+    try {
+      setError(null)
+      await api.adhesion(estado.usuario!.usuario_id, 'rf_usd', false)
+      const c = await api.catalogo(estado.usuario!.usuario_id)
+      if (c) actualizar({ catalogo: c })
+    } catch (e) { setError((e as Error).message) }
+  }
+
   async function cerrarDia() {
     setOcupado(true); setError(null)
     try { setCierre(await api.cierre(descuadre)) } catch (e) { setError((e as Error).message) }
@@ -93,6 +114,7 @@ export default function PanelDemo({ onCerrar, vista, onVista }: {
   const escenario = ESCENARIOS.find(e => e.id === elegido)
 
   const enCuestionario = estado.pantalla === 'cuestionario'
+  const rfPendiente = estado.catalogo?.fideicomisos.find(f => f.id === 'rf_usd' && !f.adhesion_firmada)
 
   // Reinicio en dos toques (sin diálogos nativos del navegador, que Chrome puede bloquear).
   async function pedirReinicio() {
@@ -151,14 +173,34 @@ export default function PanelDemo({ onCerrar, vista, onVista }: {
           </p>
         </Seccion>
 
-        <Seccion titulo="Atajos" icono={<Sparkles className="size-4" />}>
+        <Seccion titulo="Atajos del guion S3" icono={<Sparkles className="size-4" />}>
           <div className="space-y-2">
             <button disabled={!enCuestionario}
-              onClick={() => actualizar({ respuestas: RESPUESTAS_MARIA, preguntaActual: PREGUNTAS.length })}
+              onClick={() => actualizar({ respuestas: RESPUESTAS_MARIA_S3, preguntaActual: PREGUNTAS_TANDA1.length })}
               className="flex w-full items-center gap-2 rounded-xl border border-borde px-3 py-2.5 text-left text-xs font-semibold transition enabled:hover:border-marca enabled:hover:bg-marca-suave disabled:opacity-50">
               <BookOpen className="size-4 text-marca" />
-              Responder el cuestionario como María
+              Tanda 1 como María
               {!enCuestionario && <span className="ml-auto font-normal text-suave">(en el cuestionario)</span>}
+            </button>
+            <button disabled={!estado.perfil} onClick={() => ir('explorar')}
+              className="flex w-full items-center gap-2 rounded-xl border border-borde px-3 py-2.5 text-left text-xs font-semibold transition enabled:hover:border-marca enabled:hover:bg-marca-suave disabled:opacity-50">
+              <GitCompareArrows className="size-4 text-marca" /> Ir al catálogo y comparar
+            </button>
+            <button disabled={!rfPendiente} onClick={() => void firmarRf()}
+              className="flex w-full items-center gap-2 rounded-xl border border-borde px-3 py-2.5 text-left text-xs font-semibold transition enabled:hover:border-marca enabled:hover:bg-marca-suave disabled:opacity-50">
+              <FileSignature className="size-4 text-marca" /> Firmar Renta Fija USD (reparto 70/30)
+              {!rfPendiente && <span className="ml-auto font-normal text-suave">(ya firmada)</span>}
+            </button>
+            <button disabled={!estado.medioPago} onClick={() => void alternarMedio()}
+              className="flex w-full items-center gap-2 rounded-xl border border-borde px-3 py-2.5 text-left text-xs font-semibold transition enabled:hover:border-marca enabled:hover:bg-marca-suave disabled:opacity-50">
+              <Wallet className="size-4 text-marca" />
+              Alternar tarjeta / pago móvil
+              <span className="ml-auto font-normal text-suave">{estado.medioPago?.medio === 'PAGO_MOVIL' ? '1% + 0%' : '1% + 2%'}</span>
+            </button>
+            <button disabled={estado.aportes.length === 0} onClick={() => ir('tanda2')}
+              className="flex w-full items-center gap-2 rounded-xl border border-borde px-3 py-2.5 text-left text-xs font-semibold transition enabled:hover:border-marca enabled:hover:bg-marca-suave disabled:opacity-50">
+              <BrainCircuit className="size-4 text-marca" /> Afinar perfil (Tanda 2)
+              {estado.aportes.length === 0 && <span className="ml-auto font-normal text-suave">(tras aportar)</span>}
             </button>
             <a href="/docs" target="_blank" rel="noreferrer"
               className="flex items-center gap-2 rounded-xl border border-borde px-3 py-2.5 text-xs font-semibold transition hover:border-marca hover:bg-marca-suave">

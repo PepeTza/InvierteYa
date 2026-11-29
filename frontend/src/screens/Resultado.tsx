@@ -35,7 +35,7 @@ const TONO = { ok: 'bg-marca text-white', error: 'bg-error text-white', aviso: '
 
 export default function Resultado() {
   const { estado, ir, actualizar } = useApp()
-  const { enCurso, usuario, tarjeta } = estado
+  const { enCurso, usuario, medioPago } = estado
   const [aporte, setAporte] = useState<Aporte | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [visibles, setVisibles] = useState(0)
@@ -43,12 +43,13 @@ export default function Resultado() {
   const registrado = useRef(false)
 
   useEffect(() => {
-    if (!enCurso || !usuario || !tarjeta) return
+    if (!enCurso || !usuario || !medioPago) return
     let vivo = true
     const inicio = Date.now()
     let p = solicitudes.get(enCurso.clave)
     if (!p) {
-      p = api.aportar(usuario.usuario_id, enCurso.monto, tarjeta.token, enCurso.clave)
+      p = api.aportar(usuario.usuario_id, enCurso.monto, medioPago.token, enCurso.clave,
+        enCurso.distribucion, enCurso.medioPago)
       solicitudes.set(enCurso.clave, p)
     }
     p.then(async a => {
@@ -57,7 +58,7 @@ export default function Resultado() {
       if (vivo) setAporte(a)
     }).catch(e => vivo && setError(e instanceof ErrorApi ? e.message : 'No se pudo procesar el aporte.'))
     return () => { vivo = false }
-  }, [enCurso, usuario, tarjeta])
+  }, [enCurso, usuario, medioPago])
 
   // Revela los eventos del aporte uno por uno.
   useEffect(() => {
@@ -155,6 +156,37 @@ export default function Resultado() {
             )
           })}
         </ol>
+
+        {listo && aporte && aporte.asignaciones.length > 0 && (
+          <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
+            className="mt-6 space-y-2 rounded-3xl bg-superficie p-5 shadow-tarjeta">
+            <h2 className="font-bold">Unidades por fideicomiso</h2>
+            {aporte.asignaciones.map(a => (
+              <div key={a.fideicomiso_id} className="flex items-start justify-between gap-3 border-t border-borde pt-2 text-sm">
+                <div>
+                  <p className="font-semibold">{a.nombre}</p>
+                  <p className="text-xs text-suave">{a.porcentaje}% · {dinero(a.monto)}</p>
+                </div>
+                <div className="text-right">
+                  <p className="cifra font-bold">{unidades(a.unidades)} u.</p>
+                  <p className="cifra text-xs text-suave">{dinero(a.valor_unidad)} / u.</p>
+                </div>
+              </div>
+            ))}
+          </motion.section>
+        )}
+
+        {listo && aporte && (
+          <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}
+            className="mt-4 space-y-1.5 rounded-2xl bg-fondo p-4 text-xs">
+            <p className="font-bold">Comisiones transparentes · Res. SUDEBAN 063.15</p>
+            <p className="flex justify-between text-suave"><span>Comisión de aporte ({aporte.comision_aporte_pct}%)</span><span className="cifra text-tinta">{dinero(aporte.comision_aporte_usd)}</span></p>
+            <p className="flex justify-between text-suave"><span>Recargo del medio ({aporte.recargo_medio_pago_pct}%)</span><span className="cifra text-tinta">{dinero(aporte.recargo_medio_pago_usd)}</span></p>
+            {aporte.monto_cobrado && (
+              <p className="flex justify-between font-bold"><span>Total cobrado</span><span className="cifra">{dinero(aporte.monto_cobrado)}</span></p>
+            )}
+          </motion.section>
+        )}
 
         <MensajeError mensaje={error} />
 
