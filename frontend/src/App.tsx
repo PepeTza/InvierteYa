@@ -1,8 +1,8 @@
 import { AnimatePresence, motion, MotionConfig } from 'motion/react'
 import {
-  ArrowLeft, ArrowRight, BatteryFull, Check, FlaskConical, Info, Lock, RotateCw, ShieldCheck, SignalHigh, Wifi, X,
+  ArrowLeft, ArrowRight, BatteryFull, Check, FlaskConical, Info, Lock, Maximize2, Minimize2, RotateCw, ShieldCheck, SignalHigh, Wifi, X,
 } from 'lucide-react'
-import { useEffect, useState, type ComponentType, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { CongelarAlSalir, PASOS_EXTRA, PASOS_REGISTRO, useApp, type Pantalla } from './estado'
 import { Isotipo, Logo, cx } from './components/ui'
 import PanelDemo, { type Vista } from './components/PanelDemo'
@@ -346,20 +346,42 @@ function Navegador({ escala }: { escala: number }) {
 export default function App() {
   const { estado } = useApp()
   const [panelMovil, setPanelMovil] = useState(false)
+  const [agrandada, setAgrandada] = useState(false)
   const [vista, setVista] = useVista()
   const ventana = useVentana()
+  const raiz = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const alCambiar = () => { if (!document.fullscreenElement) setAgrandada(false) }
+    document.addEventListener('fullscreenchange', alCambiar)
+    return () => document.removeEventListener('fullscreenchange', alCambiar)
+  }, [])
+
+  function alternarGrande() {
+    setPanelMovil(false)
+    if (agrandada) {
+      setAgrandada(false)
+      if (document.fullscreenElement) void document.exitFullscreen()
+      return
+    }
+    setAgrandada(true)
+    if (raiz.current?.requestFullscreen) void raiz.current.requestFullscreen().catch(() => {})
+  }
 
   const esCelular = ventana.ancho < 640
   const conPanel = ventana.ancho >= 1024
-  const web = vista === 'web' && conPanel   // la versión web necesita una pantalla de escritorio
+  const mostrarPanel = conPanel && !agrandada
+  const web = vista === 'web' && (conPanel || agrandada)
 
-  const escalaWeb = Math.min(1,
-    (ventana.ancho - MARGEN - PANEL - SEPARACION) / WEB.ancho,
-    (ventana.alto - BARRA_SUPERIOR - MARGEN) / WEB.alto)
-  const escalaTel = Math.min(1, (ventana.alto - MARGEN) / TEL.alto)
+  const escalaWeb = Math.max(0.35, Math.min(agrandada ? 1.25 : 1,
+    (ventana.ancho - MARGEN - (mostrarPanel ? PANEL + SEPARACION : MARGEN)) / WEB.ancho,
+    (ventana.alto - (agrandada ? 24 : BARRA_SUPERIOR) - MARGEN) / WEB.alto))
+  const escalaTel = Math.max(0.5, Math.min(agrandada ? 1.35 : 1,
+    (ventana.alto - (agrandada ? 24 : MARGEN)) / TEL.alto,
+    (ventana.ancho - MARGEN) / TEL.ancho))
 
   let marco: ReactNode
-  if (esCelular) {
+  if (esCelular && !agrandada) {
     marco = (
       <div className="relative flex h-dvh w-full flex-col overflow-hidden bg-fondo">
         <div className="relative flex-1 @container"><Contenido /><AvisoFlotante /></div>
@@ -379,33 +401,44 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-dvh bg-fondo sm:bg-[radial-gradient(ellipse_at_top,_#e3f3ea,_var(--color-fondo)_60%)]">
+      <div ref={raiz} className={cx('bg-fondo sm:bg-[radial-gradient(ellipse_at_top,_#e3f3ea,_var(--color-fondo)_60%)]',
+        agrandada ? 'flex h-dvh items-center justify-center overflow-hidden' : 'min-h-dvh')}>
         {web ? (
-          <div className="flex min-h-dvh flex-col items-center justify-center px-4 pb-4">
-            <div className="flex h-16 w-full items-center gap-4" style={{ maxWidth: WEB.ancho * escalaWeb + PANEL + SEPARACION }}>
-              <Logo tamano="sm" />
-              <span className="hidden text-xs text-suave 2xl:inline">Prototipo navegable · Sesión 3 · Equipo D</span>
-              <div className="ml-auto"><MapaFlujo actual={estado.pantalla} horizontal /></div>
-            </div>
-            <div className="flex items-start" style={{ gap: SEPARACION }}>{marco}{panel}</div>
+          <div className={cx('flex flex-col items-center justify-center', agrandada ? 'h-full' : 'min-h-dvh px-4 pb-4')}>
+            {!agrandada && (
+              <div className="flex h-16 w-full items-center gap-4" style={{ maxWidth: WEB.ancho * escalaWeb + PANEL + SEPARACION }}>
+                <Logo tamano="sm" />
+                <span className="hidden text-xs text-suave 2xl:inline">Prototipo navegable · Sesión 3 · Equipo D</span>
+                <div className="ml-auto"><MapaFlujo actual={estado.pantalla} horizontal /></div>
+              </div>
+            )}
+            <div className="flex items-start" style={{ gap: SEPARACION }}>{marco}{mostrarPanel && panel}</div>
           </div>
         ) : (
-          <div className="mx-auto flex min-h-dvh max-w-[1280px] items-center justify-center gap-12 sm:p-4">
-            {conPanel && <aside className="hidden flex-1 justify-end xl:flex"><MapaFlujo actual={estado.pantalla} /></aside>}
+          <div className={cx('mx-auto flex items-center justify-center', agrandada ? 'h-full w-full' : 'min-h-dvh max-w-[1280px] gap-12 sm:p-4')}>
+            {mostrarPanel && <aside className="hidden flex-1 justify-end xl:flex"><MapaFlujo actual={estado.pantalla} /></aside>}
             {marco}
-            {conPanel && panel}
+            {mostrarPanel && panel}
           </div>
         )}
 
+        <button onClick={alternarGrande}
+          aria-label={agrandada ? 'Salir de pantalla grande' : 'Poner pantalla en grande'}
+          title={agrandada ? 'Salir de pantalla grande (Esc)' : 'Pantalla grande para grabar'}
+          className="fixed top-3 right-3 z-40 flex items-center gap-2 rounded-full bg-tinta/85 px-3 py-2 text-xs font-bold text-white shadow-lg backdrop-blur transition hover:bg-tinta">
+          {agrandada ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+          <span className="hidden sm:inline">{agrandada ? 'Salir' : 'Grande'}</span>
+        </button>
+
         {/* Panel de demo en pantallas pequeñas */}
-        {!conPanel && (
+        {!conPanel && !agrandada && (
           <button onClick={() => setPanelMovil(true)} aria-label="Abrir panel de demo"
             className="fixed right-4 bottom-24 z-30 grid size-11 place-items-center rounded-full bg-tinta text-white shadow-lg">
             <FlaskConical className="size-5" />
           </button>
         )}
         <AnimatePresence>
-          {panelMovil && !conPanel && (
+          {panelMovil && !conPanel && !agrandada && (
             <motion.div className="fixed inset-0 z-50 bg-fondo p-4"
               initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 30 }}>
               <PanelDemo onCerrar={() => setPanelMovil(false)} />
