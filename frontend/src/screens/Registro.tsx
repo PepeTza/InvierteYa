@@ -24,12 +24,12 @@ export default function Registro() {
   return (
     <form onSubmit={enviar} className="h-full">
       <Plantilla
-        encabezado={<Encabezado onAtras={() => ir('bienvenida', -1)} pasoActual={0} totalPasos={5} />}
+        encabezado={<Encabezado onAtras={() => ir('bienvenida', -1)} pasoActual={0} totalPasos={3} />}
         pie={<Boton type="submit" cargando={cargando} disabled={!valido}>Crear cuenta</Boton>}
       >
         <div className="space-y-8 pt-4">
           <motion.div {...aparecer(0)}>
-            <Titulo sub="Usa datos ficticios: esto es una demo.">Creemos tu cuenta</Titulo>
+            <Titulo sub="Datos de prueba: no envíes información real.">Creemos tu cuenta</Titulo>
           </motion.div>
           <motion.div {...aparecer(1)} className="space-y-4 @2xl:grid @2xl:grid-cols-2 @2xl:gap-4 @2xl:space-y-0">
             <Campo etiqueta="Nombre y apellido" value={nombre} onChange={e => setNombre(e.target.value)}

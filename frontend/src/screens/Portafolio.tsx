@@ -1,12 +1,14 @@
 import { animate, motion, useMotionValue, useTransform } from 'motion/react'
 import {
-  ArrowDownToLine, CheckCircle2, Clock, Coins, Hash, Landmark, Layers, Plus, Undo2, Wallet, XCircle,
-  type LucideIcon,
+  ArrowDownToLine, BrainCircuit, CheckCircle2, Clock, Coins, Database, Hash, Landmark, Layers,
+  Plus, ShieldCheck, Sparkles, Undo2, Wallet, XCircle, type LucideIcon,
 } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useApp } from '../estado'
-import { api, type Aporte, type EstadoAporte, type Leccion, type Portafolio as TPortafolio } from '../lib/api'
-import { dinero, INSTRUMENTOS, PORTAFOLIOS, unidades } from '../lib/datos'
+import {
+  api, type Aporte, type EstadoAporte, type Leccion, type Portafolio as TPortafolio, type RiesgoAbandono,
+} from '../lib/api'
+import { CONOCIMIENTO_POR_QUIZ, dinero, INSTRUMENTOS, PORTAFOLIOS, unidades } from '../lib/datos'
 import { useLlamada } from '../lib/useLlamada'
 import { aparecer, Boton, Hoja, Isotipo, MensajeError, TarjetaTutor, cx } from '../components/ui'
 
@@ -35,7 +37,6 @@ function EstadoChip({ estado }: { estado: EstadoAporte }) {
   )
 }
 
-/** Indicador del tablero (web). */
 function Indicador({ icono: Icono, etiqueta, children, i }: { icono: LucideIcon; etiqueta: string; children: ReactNode; i: number }) {
   return (
     <motion.div {...aparecer(i)} className="rounded-3xl bg-superficie p-5 shadow-tarjeta">
@@ -48,9 +49,8 @@ function Indicador({ icono: Icono, etiqueta, children, i }: { icono: LucideIcon;
   )
 }
 
-/** Composición: barra segmentada + tabla con % y monto (parte de un todo, con etiquetas visibles). */
 function Composicion({ composicion, saldo }: { composicion: Record<string, number>; saldo: number }) {
-  const items = Object.entries(composicion)
+  const items = Object.entries(composicion).filter(([, v]) => v > 0)
   return (
     <div className="space-y-4">
       <div className="flex h-4 gap-[2px] overflow-hidden rounded-full" role="img"
@@ -68,12 +68,10 @@ function Composicion({ composicion, saldo }: { composicion: Record<string, numbe
         <tbody className="divide-y divide-borde">
           {items.map(([k, v]) => (
             <tr key={k}>
-              <td className="py-2.5">
-                <span className="flex items-center gap-2">
-                  <span className="size-2.5 rounded-full" style={{ background: INSTRUMENTOS[k]?.color }} />
-                  {INSTRUMENTOS[k]?.nombre ?? k}
-                </span>
-              </td>
+              <td className="py-2.5"><span className="flex items-center gap-2">
+                <span className="size-2.5 rounded-full" style={{ background: INSTRUMENTOS[k]?.color }} />
+                {INSTRUMENTOS[k]?.nombre ?? k}
+              </span></td>
               <td className="cifra py-2.5 text-right text-suave">{v}%</td>
               <td className="cifra w-28 py-2.5 text-right font-semibold">{dinero((saldo * v) / 100)}</td>
             </tr>
@@ -90,7 +88,7 @@ function ListaActividad({ aportes }: { aportes: Aporte[] }) {
       {aportes.map(a => (
         <li key={a.id} className="flex items-center gap-3 py-3">
           <div className="flex-1 space-y-1">
-            <p className="text-sm font-semibold">Aporte</p>
+            <p className="text-sm font-semibold">Aporte · {a.distribucion.length > 1 ? `${a.distribucion.length} fideicomisos` : '1 fideicomiso'}</p>
             <EstadoChip estado={a.estado} />
           </div>
           <div className="text-right">
@@ -130,27 +128,74 @@ function TablaActividad({ aportes }: { aportes: Aporte[] }) {
   )
 }
 
+function AlertaAbandono({ riesgo }: { riesgo: RiesgoAbandono | null }) {
+  if (!riesgo) return null
+  return (
+    <motion.section {...aparecer(6)} className="space-y-2 rounded-3xl bg-lima-suave p-5 ring-1 ring-lima">
+      <p className="flex items-center gap-2 text-sm font-bold text-marca-fuerte">
+        <Sparkles className="size-4" /> Tu hábito de ahorro
+        <span className="ml-auto rounded-full bg-white/70 px-2 py-0.5 text-[11px] font-semibold text-suave">{riesgo.nivel_riesgo}</span>
+      </p>
+      <p className="text-sm">{riesgo.sugerencia_suave ?? 'Sigue así: tus aportes están al día.'}</p>
+      <p className="text-[11px] leading-relaxed text-suave">{riesgo.aviso_etico} · {riesgo.accion_permitida.replaceAll('_', ' ').toLowerCase()}</p>
+    </motion.section>
+  )
+}
+
 export default function Portafolio() {
-  const { estado, ir } = useApp()
+  const { estado, ir, actualizar } = useApp()
   const { error, ejecutar } = useLlamada()
   const [datos, setDatos] = useState<TPortafolio | null>(null)
   const [leccion, setLeccion] = useState<Leccion | null>(null)
   const [rescate, setRescate] = useState<Leccion | null | undefined>(undefined)
-  const perfil = estado.perfil!.perfil
+  const [riesgo, setRiesgo] = useState<RiesgoAbandono | null>(null)
+  const [verDatos, setVerDatos] = useState(false)
+  const [datosPersonales, setDatosPersonales] = useState<Record<string, unknown> | null>(null)
+  const cargado = useRef(false)
+  const perfil = estado.perfil?.perfil ?? 'MODERADO'
   const p = PORTAFOLIOS[perfil]
   const nombre = estado.usuario?.nombre.split(' ')[0] ?? ''
   const saldo = datos ? Number(datos.saldo) : 0
+  const consentimientos = estado.consentimientos?.consentimientos ?? {
+    informes_agregados: false, alertas_ahorro: false,
+  }
 
   useEffect(() => {
-    ejecutar(() => api.portafolio(estado.usuario!.usuario_id)).then(d => {
-      if (!d) return
-      setDatos(d)
-      if (d.leccion) setLeccion(d.leccion)
+    if (cargado.current) return
+    cargado.current = true
+    const id = estado.usuario!.usuario_id
+    ejecutar(() => api.portafolio(id)).then(d => {
+      if (d) { setDatos(d); if (d.leccion) setLeccion(d.leccion) }
     })
-  }, [ejecutar, estado.usuario])
+    ejecutar(() => api.riesgoAbandono(id, estado.simularInactivo)).then(d => { if (d) setRiesgo(d) })
+    ejecutar(() => api.datosPersonales(id)).then(d => {
+      if (d) {
+        setDatosPersonales(d as unknown as Record<string, unknown>)
+        actualizar({ consentimientos: {
+          usuario_id: d.usuario_id, consentimientos: d.consentimientos,
+          actualizado_en: '', historial: d.historial_consentimientos, nota: '',
+        } })
+      }
+    })
+  }, [ejecutar, actualizar, estado.usuario, estado.simularInactivo])
+
+  async function cambiarRiesgo(inactivo: boolean) {
+    const r = await ejecutar(() => api.riesgoAbandono(estado.usuario!.usuario_id, inactivo))
+    if (r) { setRiesgo(r); actualizar({ simularInactivo: inactivo }) }
+  }
+
+  async function alternarConsentimiento(clave: 'informes_agregados' | 'alertas_ahorro') {
+    const c = await ejecutar(() => api.consentimiento(estado.usuario!.usuario_id, {
+      informes_agregados: Boolean(consentimientos.informes_agregados),
+      alertas_ahorro: Boolean(consentimientos.alertas_ahorro),
+      ...{ [clave]: !consentimientos[clave] },
+    }))
+    if (c) actualizar({ consentimientos: c })
+  }
 
   async function abrirRescate() {
-    const l = await ejecutar(() => api.leccion('ANTES_RESCATE', perfil, estado.respuestas.conocimiento ?? 1))
+    const aciertos = estado.respuestas.quiz_aciertos ?? 0
+    const l = await ejecutar(() => api.leccion('ANTES_RESCATE', perfil, CONOCIMIENTO_POR_QUIZ[aciertos] ?? 1))
     setRescate(l ?? null)
   }
 
@@ -163,6 +208,24 @@ export default function Portafolio() {
     <p className="flex items-center gap-2 rounded-2xl bg-fondo px-3 py-2.5 text-xs text-suave">
       <Landmark className="size-4 shrink-0 text-marca" /> Custodiado por el fideicomiso en el banco fiduciario
     </p>
+  )
+  const consents = (
+    <div className="space-y-2">
+      {([['alertas_ahorro', 'Avisos suaves de ahorro'], ['informes_agregados', 'Informes agregados anónimos (k ≥ 10)']] as const).map(([clave, texto]) => (
+        <label key={clave} className="flex cursor-pointer items-center justify-between gap-3 rounded-2xl bg-fondo p-3 text-xs">
+          <span>{texto}</span>
+          <input type="checkbox" className="size-4 accent-[var(--color-marca)]" checked={Boolean(consentimientos[clave])}
+            onChange={() => void alternarConsentimiento(clave)} />
+        </label>
+      ))}
+      <button onClick={() => setVerDatos(true)} className="flex w-full items-center justify-center gap-1.5 rounded-2xl border border-borde p-3 text-xs font-bold transition hover:border-marca hover:text-marca">
+        <Database className="size-4" /> Ver mis datos (habeas data · art. 28)
+      </button>
+      <button onClick={() => ir('tanda2')} className="flex w-full items-center justify-center gap-1.5 rounded-2xl bg-lima-suave p-3 text-xs font-bold text-marca-fuerte transition hover:bg-lima">
+        <BrainCircuit className="size-4" /> Afinar mi perfil (parte 2)
+      </button>
+      <p className="text-[11px] leading-relaxed text-suave">Puedes retirar el consentimiento cuando quieras. Nunca vendemos datos individuales.</p>
+    </div>
   )
 
   return (
@@ -190,10 +253,8 @@ export default function Portafolio() {
 
           <MensajeError mensaje={error} />
 
-          {/* Fila de indicadores */}
           <div className="grid grid-cols-4 gap-4">
-            <motion.div {...aparecer(0)}
-              className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-marca to-marca-fuerte p-5 text-white">
+            <motion.div {...aparecer(0)} className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-marca to-marca-fuerte p-5 text-white">
               <div className="absolute -top-12 -right-10 size-36 rounded-full bg-lima/25 blur-2xl" />
               <div className="relative flex items-center gap-2 text-sm text-white/75">
                 <span className="grid size-8 place-items-center rounded-xl bg-white/15"><Wallet className="size-4" /></span>
@@ -204,7 +265,7 @@ export default function Portafolio() {
               </p>
             </motion.div>
             <Indicador i={1} icono={Layers} etiqueta="Unidades">{datos ? <span className="cifra">{unidades(datos.unidades)}</span> : '—'}</Indicador>
-            <Indicador i={2} icono={Coins} etiqueta="Valor de la unidad">{datos ? <span className="cifra">{dinero(datos.valor_unidad)}</span> : '—'}</Indicador>
+            <Indicador i={2} icono={Coins} etiqueta="Valor unidad">{datos ? <span className="cifra">{dinero(datos.valor_unidad)}</span> : '—'}</Indicador>
             <Indicador i={3} icono={Hash} etiqueta="Aportes confirmados">{datos ? <span className="cifra">{datos.aportes}</span> : '—'}</Indicador>
           </div>
 
@@ -212,10 +273,23 @@ export default function Portafolio() {
             <motion.section {...aparecer(4)} className="col-span-2 space-y-4 rounded-3xl bg-superficie p-6 shadow-tarjeta">
               <div className="flex items-baseline justify-between">
                 <h2 className="text-lg font-bold">¿En qué está tu dinero?</h2>
-                <span className="text-sm text-suave">Portafolio {p.nombre}</span>
+                <span className="text-sm text-suave">Consolidado · {datos?.fideicomisos.length ?? 0} fideicomisos</span>
               </div>
-              <Composicion composicion={p.composicion} saldo={saldo} />
+              {datos ? <Composicion composicion={datos.composicion} saldo={saldo} /> : <p className="text-sm text-suave">Cargando…</p>}
               {custodia}
+              <div className="grid gap-3 pt-2 @2xl:grid-cols-2">
+                {(datos?.fideicomisos ?? []).map(f => (
+                  <div key={f.fideicomiso_id} className="rounded-2xl bg-fondo p-4">
+                    <p className="flex items-center justify-between text-sm font-bold">
+                      {f.nombre}
+                      <span className="cifra text-marca">{dinero(f.saldo)}</span>
+                    </p>
+                    <p className="mt-1 text-xs text-suave">
+                      {unidades(f.unidades)} u. · riesgo {f.riesgo}/5 · {f.aportes} aportes
+                    </p>
+                  </div>
+                ))}
+              </div>
             </motion.section>
 
             <div className="space-y-6">
@@ -225,21 +299,37 @@ export default function Portafolio() {
                   <span className="grid size-11 place-items-center rounded-2xl" style={{ background: p.suave, color: p.color }}>
                     <p.icono className="size-5" />
                   </span>
-                  <div>
-                    <p className="text-lg font-bold">{p.nombre}</p>
-                    <p className="text-sm text-suave">{p.lema}</p>
-                  </div>
+                  <div><p className="text-lg font-bold">{p.nombre}</p><p className="text-sm text-suave">{p.lema}</p></div>
                 </div>
               </motion.section>
               <TarjetaTutor leccion={leccion} retraso={0.4} />
             </div>
           </div>
 
-          <motion.section {...aparecer(6)} className="rounded-3xl bg-superficie p-6 shadow-tarjeta">
+          <div className="grid grid-cols-2 items-start gap-6">
+            <motion.section {...aparecer(6)} className="space-y-4 rounded-3xl bg-superficie p-6 shadow-tarjeta">
+              <div className="flex items-center justify-between">
+                <h2 className="flex items-center gap-2 text-lg font-bold"><BrainCircuit className="size-5 text-marca" /> Aviso de abandono</h2>
+                <label className="flex items-center gap-2 text-xs font-semibold">
+                  <input type="checkbox" className="size-4 accent-[var(--color-marca)]" checked={estado.simularInactivo}
+                    onChange={e => void cambiarRiesgo(e.target.checked)} />
+                  Simular inactividad
+                </label>
+              </div>
+              <AlertaAbandono riesgo={riesgo} />
+              {riesgo?.consentimiento_alertas === false && (
+                <p className="text-xs text-suave">Activa “Avisos suaves de ahorro” para ver la sugerencia.</p>
+              )}
+            </motion.section>
+            <motion.section {...aparecer(7)} className="space-y-3 rounded-3xl bg-superficie p-6 shadow-tarjeta">
+              <h2 className="flex items-center gap-2 text-lg font-bold"><ShieldCheck className="size-5 text-marca" /> Tus datos y consentimientos</h2>
+              {consents}
+            </motion.section>
+          </div>
+
+          <motion.section {...aparecer(8)} className="rounded-3xl bg-superficie p-6 shadow-tarjeta">
             <h2 className="mb-4 text-lg font-bold">Actividad</h2>
-            {estado.aportes.length
-              ? <TablaActividad aportes={estado.aportes} />
-              : <p className="py-6 text-center text-sm text-suave">Aún no tienes aportes.</p>}
+            {estado.aportes.length ? <TablaActividad aportes={estado.aportes} /> : <p className="py-6 text-center text-sm text-suave">Aún no tienes aportes.</p>}
           </motion.section>
         </div>
       </div>
@@ -250,16 +340,12 @@ export default function Portafolio() {
           <div className="flex items-center justify-between px-6 pt-5">
             <div className="flex items-center gap-3">
               <Isotipo className="size-9" />
-              <div>
-                <p className="text-xs text-suave">Hola,</p>
-                <p className="-mt-0.5 font-bold">{nombre}</p>
-              </div>
+              <div><p className="text-xs text-suave">Hola,</p><p className="-mt-0.5 font-bold">{nombre}</p></div>
             </div>
             {chipPerfil}
           </div>
 
-          <motion.section {...aparecer(0)}
-            className="relative mx-4 mt-5 overflow-hidden rounded-[28px] bg-gradient-to-br from-marca to-marca-fuerte p-6 text-white">
+          <motion.section {...aparecer(0)} className="relative mx-4 mt-5 overflow-hidden rounded-[28px] bg-gradient-to-br from-marca to-marca-fuerte p-6 text-white">
             <div className="absolute -top-20 -right-16 size-56 rounded-full bg-lima/25 blur-3xl" />
             <div className="relative">
               <p className="text-sm text-white/70">Saldo invertido</p>
@@ -269,7 +355,7 @@ export default function Portafolio() {
               <div className="mt-4 flex gap-5 text-sm">
                 <div><p className="text-white/60">Unidades</p><p className="cifra font-bold">{datos ? unidades(datos.unidades) : '—'}</p></div>
                 <div><p className="text-white/60">Valor unidad</p><p className="cifra font-bold">{datos ? dinero(datos.valor_unidad) : '—'}</p></div>
-                <div><p className="text-white/60">Aportes</p><p className="cifra font-bold">{datos?.aportes ?? '—'}</p></div>
+                <div><p className="text-white/60">Fideicomisos</p><p className="cifra font-bold">{datos?.fideicomisos.length ?? '—'}</p></div>
               </div>
             </div>
           </motion.section>
@@ -279,8 +365,24 @@ export default function Portafolio() {
             <TarjetaTutor leccion={leccion} retraso={0.5} />
             <motion.section {...aparecer(2)} className="space-y-4 rounded-3xl bg-superficie p-5 shadow-tarjeta">
               <h2 className="font-bold">¿En qué está tu dinero?</h2>
-              <Composicion composicion={p.composicion} saldo={saldo} />
+              {datos ? <Composicion composicion={datos.composicion} saldo={saldo} /> : <p className="text-sm text-suave">Cargando…</p>}
+              {(datos?.fideicomisos ?? []).map(f => (
+                <p key={f.fideicomiso_id} className="flex justify-between border-t border-borde pt-2 text-xs">
+                  <span className="font-semibold">{f.nombre}</span>
+                  <span className="cifra text-marca">{dinero(f.saldo)} · {unidades(f.unidades)} u.</span>
+                </p>
+              ))}
               {custodia}
+            </motion.section>
+            <AlertaAbandono riesgo={riesgo} />
+            <label className="flex items-center justify-between rounded-2xl bg-superficie p-4 text-sm font-semibold shadow-tarjeta">
+              Simular inactividad
+              <input type="checkbox" className="size-4 accent-[var(--color-marca)]" checked={estado.simularInactivo}
+                onChange={e => void cambiarRiesgo(e.target.checked)} />
+            </label>
+            <motion.section {...aparecer(4)} className="space-y-3 rounded-3xl bg-superficie p-5 shadow-tarjeta">
+              <h2 className="font-bold">Tus datos y consentimientos</h2>
+              {consents}
             </motion.section>
             {estado.aportes.length > 0 && (
               <motion.section {...aparecer(3)} className="rounded-3xl bg-superficie p-5 shadow-tarjeta">
@@ -302,6 +404,33 @@ export default function Portafolio() {
           <TarjetaTutor leccion={rescate} />
           <p className="rounded-2xl bg-fondo p-4 text-sm text-suave">El rescate de unidades llega en la próxima versión (MVP · Sesión 3).</p>
           <Boton variante="secundario" onClick={() => setRescate(undefined)}>Entendido</Boton>
+        </div>
+      </Hoja>
+
+      <Hoja abierta={verDatos} onCerrar={() => setVerDatos(false)} titulo="Mis datos personales">
+        <div className="space-y-3 text-sm">
+          <p className="text-suave">Derecho de acceso (Constitución, art. 28): esto es lo que guardamos y para qué.</p>
+          <div className="space-y-2 rounded-2xl bg-fondo p-4 text-xs">
+            {datosPersonales && Object.entries({
+              'Datos de identificación': datosPersonales.datos_identificacion,
+              'Perfil': datosPersonales.perfil,
+              'Adhesiones': datosPersonales.adhesiones,
+              'Aportes': datosPersonales.aportes,
+              'Finalidades': datosPersonales.finalidades,
+              'Destinatarios': datosPersonales.destinatarios,
+              'Protección': datosPersonales.proteccion,
+              'Conservación': datosPersonales.conservacion,
+            }).map(([k, v]) => (
+              <p key={k} className="flex justify-between gap-3">
+                <span className="font-semibold text-suave">{k}</span>
+                <span className="max-w-[60%] text-right break-words">{JSON.stringify(v)}</span>
+              </p>
+            ))}
+          </div>
+          <p className="text-[11px] leading-relaxed text-suave">
+            Supresión disponible: anonimizamos perfilamiento y uso, conservando solo el registro contable exigido por LC/FT.
+          </p>
+          <Boton variante="secundario" onClick={() => setVerDatos(false)}>Cerrar</Boton>
         </div>
       </Hoja>
     </div>

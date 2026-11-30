@@ -30,14 +30,14 @@ export default function Kyc() {
 
   return (
     <Plantilla
-      encabezado={<Encabezado onAtras={() => ir('registro', -1)} pasoActual={1} totalPasos={5} derecha={<Simulado />} />}
+      encabezado={<Encabezado onAtras={() => ir('registro', -1)} pasoActual={1} totalPasos={3} derecha={<Simulado />} />}
       pie={<Boton onClick={verificar} cargando={fase >= 0 && fase < 2} disabled={fase === 2}>
         {fase === 2 ? 'Identidad verificada' : 'Verificar identidad'}
       </Boton>}
     >
       <div className="space-y-8 pt-4">
         <motion.div {...aparecer(0)}>
-          <Titulo sub="Lo exige la ley para proteger tu dinero. Toma menos de un minuto.">Verifica tu identidad</Titulo>
+          <Titulo sub="Requisito legal y verificación simulada. Toma menos de un minuto.">Verifica tu identidad</Titulo>
         </motion.div>
         <div className="space-y-3 @2xl:grid @2xl:grid-cols-2 @2xl:gap-4 @2xl:space-y-0">
           {PASOS.map(({ icono: Icono, titulo, detalle }, i) => {

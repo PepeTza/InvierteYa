@@ -3,7 +3,7 @@ import {
   ArrowLeft, ArrowRight, BatteryFull, Check, FlaskConical, Info, Lock, RotateCw, ShieldCheck, SignalHigh, Wifi, X,
 } from 'lucide-react'
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react'
-import { CongelarAlSalir, PASOS_REGISTRO, useApp, type Pantalla } from './estado'
+import { CongelarAlSalir, PASOS_EXTRA, PASOS_REGISTRO, useApp, type Pantalla } from './estado'
 import { Isotipo, Logo, cx } from './components/ui'
 import PanelDemo, { type Vista } from './components/PanelDemo'
 import Bienvenida from './screens/Bienvenida'
@@ -11,32 +11,33 @@ import Registro from './screens/Registro'
 import Kyc from './screens/Kyc'
 import Cuestionario from './screens/Cuestionario'
 import Perfil from './screens/Perfil'
+import ExplorarFideicomisos from './screens/ExplorarFideicomisos'
 import Adhesion from './screens/Adhesion'
 import Tarjeta from './screens/Tarjeta'
 import Aporte from './screens/Aporte'
 import Resultado from './screens/Resultado'
 import Portafolio from './screens/Portafolio'
+import Tanda2 from './screens/Tanda2'
 
 const PANTALLAS: Record<Pantalla, ComponentType> = {
   bienvenida: Bienvenida, registro: Registro, kyc: Kyc, cuestionario: Cuestionario, perfil: Perfil,
-  adhesion: Adhesion, tarjeta: Tarjeta, aporte: Aporte, resultado: Resultado, portafolio: Portafolio,
+  explorar: ExplorarFideicomisos, adhesion: Adhesion, tarjeta: Tarjeta,
+  aporte: Aporte, resultado: Resultado, portafolio: Portafolio, tanda2: Tanda2,
 }
 
 // Ruta que se muestra en la barra de direcciones de la versión web.
 const RUTAS: Record<Pantalla, string> = {
   bienvenida: '', registro: 'registro', kyc: 'verificacion', cuestionario: 'perfil/cuestionario',
-  perfil: 'perfil', adhesion: 'contrato', tarjeta: 'metodo-de-pago', aporte: 'aportar',
-  resultado: 'aportar/estado', portafolio: 'portafolio',
+  perfil: 'perfil', tanda2: 'perfil/afinar', explorar: 'fideicomisos', adhesion: 'contrato',
+  tarjeta: 'metodo-de-pago', aporte: 'aportar', resultado: 'aportar/estado', portafolio: 'portafolio',
 }
 
 // Mapa del flujo: ayuda a la audiencia a ubicarse durante la demo.
-const FLUJO: { nombre: string; corto: string; pantallas: Pantalla[] }[] = [
-  { nombre: 'Registro', corto: 'Registro', pantallas: ['bienvenida', 'registro'] },
-  { nombre: 'Verificación KYC', corto: 'KYC', pantallas: ['kyc'] },
-  { nombre: 'Perfil de riesgo + tutor', corto: 'Perfil', pantallas: ['cuestionario', 'perfil'] },
-  { nombre: 'Contrato de adhesión', corto: 'Contrato', pantallas: ['adhesion'] },
-  { nombre: 'Tarjeta (pasarela)', corto: 'Tarjeta', pantallas: ['tarjeta'] },
-  { nombre: 'Aporte: autorización y captura', corto: 'Aporte', pantallas: ['aporte', 'resultado'] },
+const FLUJO: { nombre: string; corto: string; pantallas: Pantalla[]; opcional?: boolean }[] = [
+  { nombre: 'Cuenta', corto: 'Cuenta', pantallas: ['bienvenida', 'registro'] },
+  { nombre: 'Verificación de identidad', corto: 'Identidad', pantallas: ['kyc'] },
+  { nombre: 'Perfil de riesgo', corto: 'Perfil', pantallas: ['cuestionario', 'perfil', 'tanda2'] },
+  { nombre: 'Explorar y aportar', corto: 'Opcional', opcional: true, pantallas: ['explorar', 'adhesion', 'tarjeta', 'aporte', 'resultado'] },
   { nombre: 'Portafolio', corto: 'Portafolio', pantallas: ['portafolio'] },
 ]
 
@@ -70,17 +71,18 @@ function useVista(): [Vista, (v: Vista) => void] {
 // ------------------------------------------------------------------ piezas comunes
 function MapaFlujo({ actual, horizontal = false }: { actual: Pantalla; horizontal?: boolean }) {
   const indice = FLUJO.findIndex(f => f.pantallas.includes(actual))
-  const punto = (i: number) => cx('grid size-6 shrink-0 place-items-center rounded-full text-[11px] font-bold transition-colors duration-300',
-    i < indice ? 'bg-marca text-white' : i === indice ? 'bg-lima text-tinta ring-4 ring-lima/40' : 'bg-borde text-suave')
+  const punto = (i: number, opcional?: boolean) => cx('grid size-6 shrink-0 place-items-center rounded-full text-[11px] font-bold transition-colors duration-300',
+    opcional ? 'bg-fondo text-suave ring-1 ring-borde'
+      : i < indice ? 'bg-marca text-white' : i === indice ? 'bg-lima text-tinta ring-4 ring-lima/40' : 'bg-borde text-suave')
 
   if (horizontal) {
     return (
       <ol className="flex items-center gap-1.5">
         {FLUJO.map((f, i) => (
           <li key={f.nombre} className="flex items-center gap-1.5">
-            <span className={punto(i)}>{i + 1}</span>
+            <span className={punto(i, f.opcional)}>{f.opcional ? '?' : i + 1}</span>
             <span className={cx('text-xs whitespace-nowrap transition-colors', i === indice ? 'font-bold text-tinta' : 'text-suave')}>{f.corto}</span>
-            {i < FLUJO.length - 1 && <span className={cx('mx-1 h-px w-5', i < indice ? 'bg-marca' : 'bg-borde')} />}
+            {i < FLUJO.length - 1 && <span className={cx('mx-1 h-px w-5', i < indice && !f.opcional ? 'bg-marca' : 'bg-borde')} />}
           </li>
         ))}
       </ol>
@@ -90,18 +92,20 @@ function MapaFlujo({ actual, horizontal = false }: { actual: Pantalla; horizonta
     <div className="max-w-64 space-y-8">
       <div className="space-y-2">
         <Logo />
-        <p className="text-sm text-suave">Prototipo navegable · Sesión 2 · Equipo D</p>
+        <p className="text-sm text-suave">Prototipo navegable · Sesión 3 · Equipo D</p>
       </div>
       <ol className="space-y-1">
         {FLUJO.map((f, i) => (
           <li key={f.nombre} className="flex items-center gap-3 py-1.5">
-            <span className={punto(i)}>{i + 1}</span>
-            <span className={cx('text-sm transition-colors duration-300', i === indice ? 'font-bold text-tinta' : 'text-suave')}>{f.nombre}</span>
+            <span className={punto(i, f.opcional)}>{f.opcional ? '?' : i + 1}</span>
+            <span className={cx('text-sm transition-colors duration-300', i === indice ? 'font-bold text-tinta' : 'text-suave')}>
+              {f.nombre}{f.opcional && <span className="ml-1 text-xs font-semibold text-marca">a tu ritmo</span>}
+            </span>
           </li>
         ))}
       </ol>
       <p className="text-xs leading-relaxed text-suave">
-        Pasarela, suiche, emisor, banco fiduciario y casa de bolsa están <b className="text-aviso">simulados</b>. Solo datos sintéticos.
+        3 pasos obligatorios; explorar y aportar es opcional. Pasarela, suiche, emisor, banco fiduciario y casa de bolsa están <b className="text-aviso">simulados</b>.
       </p>
     </div>
   )
@@ -175,24 +179,22 @@ function Telefono({ escala }: { escala: number }) {
 
 // ------------------------------------------------------------------ vista web
 // Pasos del registro: en la web llevan una columna lateral con el progreso y el "por qué".
-const ONBOARDING: Pantalla[] = ['registro', 'kyc', 'cuestionario', 'perfil', 'adhesion', 'tarjeta']
+const ONBOARDING: Pantalla[] = ['registro', 'kyc', 'cuestionario', 'perfil']
 
 const POR_QUE: Record<string, string[]> = {
-  Cuenta: ['Solo usamos tu correo para avisarte de tus aportes.', 'Tus datos viajan cifrados.'],
-  Identidad: ['Lo exige la normativa (prevención LC/FT).', 'El banco fiduciario recibe el resultado.'],
-  Perfil: ['10 preguntas, unos 2 minutos.', 'Define cuánto riesgo te conviene.', 'Tu tutor te explica el resultado.'],
-  Contrato: ['Tu dinero queda en un fideicomiso a tu nombre.', 'Lo administra un banco regulado.'],
-  Pago: ['La pasarela guarda tu tarjeta.', 'InvierteYa solo recibe un token.'],
+  Cuenta: ['Un correo es suficiente para empezar.', 'Tus datos viajan cifrados.'],
+  Identidad: ['Lo exige la normativa (LC/FT).', 'La edad sale del KYC: no la volvemos a preguntar.'],
+  Perfil: ['6 preguntas sobre hábitos, sin pedir ingresos.', 'Puedes decir “Prefiero no decirlo”.', 'Un asesor revisa los casos dudosos.'],
 }
 
 function LateralRegistro() {
-  const { estado } = useApp()
+  const { estado, ir, actualizar } = useApp()
   const actual = PASOS_REGISTRO.findIndex(p => p.pantallas.includes(estado.pantalla))
   const nombre = PASOS_REGISTRO[actual]?.nombre ?? ''
   return (
-    <aside className="flex w-[300px] shrink-0 flex-col border-r border-borde bg-superficie px-8 py-8">
+    <aside className="flex w-[300px] shrink-0 flex-col overflow-y-auto border-r border-borde bg-superficie px-8 py-8">
       <p className="text-xs font-bold tracking-wide text-marca uppercase">Abre tu cuenta</p>
-      <h2 className="mt-1 text-xl font-extrabold">5 pasos · 3 minutos</h2>
+      <h2 className="mt-1 text-xl font-extrabold">3 pasos · 3 minutos</h2>
       <ol className="mt-7 space-y-1">
         {PASOS_REGISTRO.map((p, i) => {
           const hecho = i < actual, activo = i === actual
@@ -221,7 +223,33 @@ function LateralRegistro() {
           </ul>
         </motion.div>
       </AnimatePresence>
-      <p className="mt-auto flex items-center gap-2 text-xs text-suave">
+      {estado.perfil && (
+        <div className="mt-6 rounded-2xl border border-borde p-4">
+          <p className="text-xs font-bold tracking-wide text-marca uppercase">Después, a tu ritmo</p>
+          <ol className="mt-3 space-y-1">
+            {PASOS_EXTRA.map(p => {
+              const activo = p.pantallas.includes(estado.pantalla)
+              return (
+                <li key={p.nombre}>
+                  <button type="button" onClick={() => {
+                    if (p.pantallas.includes('explorar')) actualizar({ origenExploracion: 'portafolio' })
+                    ir(p.pantallas[0])
+                  }} className={cx('flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors',
+                    activo ? 'bg-marca-suave' : 'hover:bg-fondo')}>
+                    <span className={cx('grid size-6 shrink-0 place-items-center rounded-full text-[11px] font-bold',
+                      activo ? 'bg-marca text-white' : 'bg-fondo text-suave')}>?</span>
+                    <span>
+                      <span className="block text-sm font-semibold">{p.nombre}</span>
+                      <span className="block text-xs text-suave">{p.detalle}</span>
+                    </span>
+                  </button>
+                </li>
+              )
+            })}
+          </ol>
+        </div>
+      )}
+      <p className="mt-auto flex items-center gap-2 pt-6 text-xs text-suave">
         <ShieldCheck className="size-4 text-marca" /> Prototipo · solo datos sintéticos
       </p>
     </aside>
@@ -229,9 +257,9 @@ function LateralRegistro() {
 }
 
 function BarraSitio() {
-  const { estado, ir } = useApp()
+  const { estado, ir, actualizar } = useApp()
   const paso = PASOS_REGISTRO.findIndex(p => p.pantallas.includes(estado.pantalla))
-  const conCuenta = Boolean(estado.tarjeta) && paso < 0 && estado.pantalla !== 'bienvenida'
+  const conCuenta = Boolean(estado.perfil) && paso < 0 && estado.pantalla !== 'bienvenida'
   const nombre = estado.usuario?.nombre ?? ''
   const iniciales = nombre.split(' ').map(p => p[0]).slice(0, 2).join('')
 
@@ -247,10 +275,13 @@ function BarraSitio() {
       )}
       {conCuenta && (
         <nav className="flex items-center gap-1 text-sm font-semibold">
-          {([['portafolio', 'Mi portafolio'], ['aporte', 'Aportar']] as const).map(([p, texto]) => {
+          {([['portafolio', 'Mi portafolio'], ['explorar', 'Explorar'], ['aporte', 'Aportar']] as const).map(([p, texto]) => {
             const activo = estado.pantalla === p || (p === 'aporte' && estado.pantalla === 'resultado')
             return (
-              <button key={p} onClick={() => ir(p)}
+              <button key={p} onClick={() => {
+                if (p === 'explorar') actualizar({ origenExploracion: 'portafolio' })
+                ir(p)
+              }}
                 className={cx('rounded-full px-4 py-2 transition-colors', activo ? 'bg-marca-suave text-marca' : 'text-suave hover:text-tinta')}>
                 {texto}
               </button>
@@ -353,7 +384,7 @@ export default function App() {
           <div className="flex min-h-dvh flex-col items-center justify-center px-4 pb-4">
             <div className="flex h-16 w-full items-center gap-4" style={{ maxWidth: WEB.ancho * escalaWeb + PANEL + SEPARACION }}>
               <Logo tamano="sm" />
-              <span className="hidden text-xs text-suave 2xl:inline">Prototipo navegable · Sesión 2 · Equipo D</span>
+              <span className="hidden text-xs text-suave 2xl:inline">Prototipo navegable · Sesión 3 · Equipo D</span>
               <div className="ml-auto"><MapaFlujo actual={estado.pantalla} horizontal /></div>
             </div>
             <div className="flex items-start" style={{ gap: SEPARACION }}>{marco}{panel}</div>

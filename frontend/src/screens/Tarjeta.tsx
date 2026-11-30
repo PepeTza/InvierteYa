@@ -1,15 +1,16 @@
 import { motion } from 'motion/react'
-import { ArrowRight, Check, Lock, Nfc, ShieldCheck } from 'lucide-react'
+import { ArrowRight, Check, Landmark, Lock, Nfc, ShieldCheck, Wallet } from 'lucide-react'
 import { useState } from 'react'
 import { useApp } from '../estado'
-import { api } from '../lib/api'
-import { TARJETAS_PRUEBA } from '../lib/datos'
+import { api, type MedioPago } from '../lib/api'
+import { MEDIOS_PAGO, REFERENCIAS_PAGO, TARJETAS_PRUEBA } from '../lib/datos'
 import { useLlamada } from '../lib/useLlamada'
 import { aparecer, Boton, Encabezado, MensajeError, Plantilla, Simulado, Titulo, cx } from '../components/ui'
 
 type Marca = 'Visa' | 'Mastercard' | 'Amex'
 type Tipo = 'Crédito' | 'Débito'
 const MARCAS: Marca[] = ['Visa', 'Mastercard', 'Amex']
+const METODOS: MedioPago[] = ['TARJETA', 'PAGO_MOVIL', 'TRANSFERENCIA']
 
 const soloDigitos = (s: string) => s.replace(/\D/g, '')
 const largoDe = (m: Marca) => (m === 'Amex' ? 15 : 16)
@@ -21,7 +22,6 @@ function detectarMarca(pan: string): Marca | null {
   return null
 }
 
-/** Agrupa el número como se imprime en la tarjeta (Amex: 4-6-5). */
 function agrupar(digitos: string, marca: Marca, relleno = '') {
   const d = relleno ? digitos.padEnd(largoDe(marca), relleno) : digitos
   if (marca === 'Amex') return [d.slice(0, 4), d.slice(4, 10), d.slice(10, 15)].filter(Boolean).join(' ')
@@ -97,6 +97,7 @@ const campoMal = 'border-error/60 focus:border-error focus:ring-error/15'
 export default function Tarjeta() {
   const { estado, ir, actualizar } = useApp()
   const { cargando, error, setError, ejecutar } = useLlamada()
+  const [medio, setMedio] = useState<MedioPago>('TARJETA')
   const [numero, setNumero] = useState('')
   const [marcaManual, setMarcaManual] = useState<Marca | null>(null)
   const [tipo, setTipo] = useState<Tipo>('Crédito')
@@ -114,14 +115,27 @@ export default function Tarjeta() {
     cvv: cvv.length !== largoCvv ? `El CVV tiene ${largoCvv} dígitos.` : null,
     titular: titular.trim().length < 3 ? 'Escribe el nombre del titular.' : null,
   }
-  const primerError = Object.values(errores).find(Boolean) ?? null
+  const primerError = medio === 'TARJETA' ? Object.values(errores).find(Boolean) ?? null : null
 
   async function guardar() {
     setIntentado(true)
     if (primerError) { setError(primerError); return }
-    // El PAN va SOLO a la pasarela; InvierteYa recibe un token (alcance PCI: SAQ A).
-    const r = await ejecutar(() => api.tokenizar(numero))
-    if (r) actualizar({ tarjeta: { token: r.token, ultimos4: numero.slice(-4), marca, tipo } })
+    let referencia = numero
+    let ultimos4 = numero.slice(-4)
+    let nombreMarca: string = marca
+    if (medio !== 'TARJETA') {
+      referencia = REFERENCIAS_PAGO[medio]
+      ultimos4 = referencia.slice(-4)
+      nombreMarca = medio === 'PAGO_MOVIL' ? 'Pago Móvil' : 'Transferencia'
+    }
+    // La referencia/PAN va SOLO a la pasarela; InvierteYa recibe un token (alcance PCI: SAQ A).
+    const r = await ejecutar(() => api.tokenizar(referencia))
+    if (r) actualizar({
+      medioPago: {
+        token: r.token, medio, ultimos4, marca: nombreMarca,
+        tipo: medio === 'TARJETA' ? tipo : undefined,
+      },
+    })
   }
 
   function cambiarNumero(v: string) {
@@ -131,24 +145,31 @@ export default function Tarjeta() {
     setError(null)
   }
 
-  if (estado.tarjeta) {
+  if (estado.medioPago) {
+    const info = MEDIOS_PAGO[estado.medioPago.medio]
+    const Icono = info.icono
     return (
-      <Plantilla encabezado={<Encabezado pasoActual={4} totalPasos={5} />}
-        pie={<Boton onClick={() => ir('aporte')}>Hacer mi primer aporte <ArrowRight className="size-5" /></Boton>}>
+      <Plantilla encabezado={<Encabezado onAtras={() => ir('portafolio', -1)} />}
+        pie={<>
+          <Boton onClick={() => ir('aporte')}>Hacer mi primer aporte <ArrowRight className="size-5" /></Boton>
+          <Boton variante="secundario" onClick={() => ir('portafolio')}>Ir al portafolio</Boton>
+        </>}>
         <div className="mx-auto flex max-w-md flex-col items-center gap-6 pt-10 text-center">
           <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 15 }}
             className="grid size-20 place-items-center rounded-full bg-marca text-white">
             <Check className="size-10" strokeWidth={3} />
           </motion.div>
           <motion.div {...aparecer(1)}>
-            <Titulo sub={`${estado.tarjeta.marca}${estado.tarjeta.tipo ? ` de ${estado.tarjeta.tipo.toLowerCase()}` : ''} terminada en ${estado.tarjeta.ultimos4}`}>
-              Tarjeta guardada
+            <Titulo sub={`${estado.medioPago.marca} terminado en ${estado.medioPago.ultimos4}`}>
+              Método de pago guardado
             </Titulo>
           </motion.div>
           <motion.div {...aparecer(2)} className="w-full rounded-2xl border border-dashed border-marca/40 bg-marca-suave/60 p-4 text-left">
-            <p className="text-xs font-semibold text-marca-fuerte">InvierteYa solo recibió un token</p>
-            <p className="mt-1 font-mono text-sm break-all">{estado.tarjeta.token}</p>
-            <p className="mt-2 text-xs text-suave">El número de tu tarjeta nunca llega a nuestros servidores.</p>
+            <p className="flex items-center gap-1.5 text-xs font-semibold text-marca-fuerte">
+              <Icono className="size-4" /> InvierteYa solo recibió un token
+            </p>
+            <p className="mt-1 font-mono text-sm break-all">{estado.medioPago.token}</p>
+            <p className="mt-2 text-xs text-suave">{info.detalle} · 1% de aporte + {estado.medioPago.medio === 'TARJETA' ? '2%' : '0%'} de recargo.</p>
           </motion.div>
         </div>
       </Plantilla>
@@ -157,27 +178,48 @@ export default function Tarjeta() {
 
   return (
     <Plantilla
-      encabezado={<Encabezado onAtras={() => ir('adhesion', -1)} pasoActual={4} totalPasos={5} />}
+      encabezado={<Encabezado onAtras={() => ir('adhesion', -1)} />}
       pie={<>
         <MensajeError mensaje={error} />
-        <Boton onClick={guardar} cargando={cargando} icono={<Lock className="size-4.5" />}>Guardar tarjeta</Boton>
+        <Boton onClick={guardar} cargando={cargando} icono={<Lock className="size-4.5" />}>Guardar método de pago</Boton>
       </>}
     >
       <div className="space-y-5 pt-2 @3xl:grid @3xl:grid-cols-2 @3xl:items-start @3xl:gap-8 @3xl:space-y-0">
         <div className="space-y-5">
-          <motion.div {...aparecer(0)}><Titulo>Agrega tu tarjeta</Titulo></motion.div>
-          <VistaTarjeta numero={numero} titular={titular} vence={vence} marca={marca} tipo={tipo} />
-          <motion.div {...aparecer(3)} className="space-y-2">
-            <p className="text-xs font-semibold text-suave">¿Sin tarjeta a mano? Usa una de prueba</p>
-            <div className="flex flex-wrap gap-2">
-              {TARJETAS_PRUEBA.map(t => (
-                <button key={t.pan} onClick={() => { setNumero(t.pan); setMarcaManual(null); setError(null) }}
-                  className="cifra rounded-full border border-borde bg-superficie px-3 py-1.5 text-xs font-semibold transition hover:border-marca hover:text-marca">
-                  {t.marca} ···· {t.pan.slice(-4)}
-                </button>
-              ))}
-            </div>
+          <motion.div {...aparecer(0)}>
+            <Titulo sub="Elige cómo quieres aportar. Las comisiones se muestran antes de pagar.">
+              Agrega tu método de pago
+            </Titulo>
           </motion.div>
+          <div className="grid grid-cols-3 gap-2">
+            {METODOS.map(m => {
+              const info = MEDIOS_PAGO[m]
+              const Icono = info.icono
+              return (
+                <button key={m} type="button" onClick={() => { setMedio(m); setError(null) }} aria-pressed={medio === m}
+                  className={cx('flex flex-col items-center gap-1 rounded-2xl border-2 p-3 text-center transition',
+                    medio === m ? 'border-marca bg-marca-suave' : 'border-borde bg-superficie hover:border-marca/40')}>
+                  <Icono className="size-5 text-marca" />
+                  <span className="text-xs font-bold">{info.nombre}</span>
+                  <span className="text-[10px] text-suave">{info.recargo}</span>
+                </button>
+              )
+            })}
+          </div>
+          {medio === 'TARJETA' && <VistaTarjeta numero={numero} titular={titular} vence={vence} marca={marca} tipo={tipo} />}
+          {medio === 'TARJETA' && (
+            <motion.div {...aparecer(3)} className="space-y-2">
+              <p className="text-xs font-semibold text-suave">¿Sin tarjeta a mano? Usa una de prueba</p>
+              <div className="flex flex-wrap gap-2">
+                {TARJETAS_PRUEBA.map(t => (
+                  <button key={t.pan} onClick={() => { setNumero(t.pan); setMarcaManual(null); setError(null) }}
+                    className="cifra rounded-full border border-borde bg-superficie px-3 py-1.5 text-xs font-semibold transition hover:border-marca hover:text-marca">
+                    {t.marca} ···· {t.pan.slice(-4)}
+                  </button>
+                ))}
+              </div>
+            </motion.div>
+          )}
         </div>
 
         {/* Formulario alojado por la pasarela (iframe/SDK en producción) */}
@@ -189,27 +231,45 @@ export default function Tarjeta() {
             <Simulado />
           </div>
           <div className="space-y-3.5 p-4">
-            <Segmentado etiqueta="Tipo de tarjeta" opciones={['Crédito', 'Débito'] as const} valor={tipo} onCambiar={setTipo} />
-            <Segmentado etiqueta="Marca" opciones={MARCAS} valor={marca}
-              onCambiar={m => { setMarcaManual(m); setNumero(n => n.slice(0, largoDe(m))) }} />
-            <input inputMode="numeric" autoComplete="cc-number" placeholder="Número de tarjeta" aria-label="Número de tarjeta"
-              value={agrupar(numero, marca)} onChange={e => cambiarNumero(e.target.value)}
-              className={cx(campo, 'cifra tracking-wider', intentado && errores.numero ? campoMal : campoOk)} />
-            <div className="grid grid-cols-2 gap-3">
-              <input placeholder="MM/AA" aria-label="Vencimiento" value={vence} inputMode="numeric"
-                onChange={e => { setVence(formatearVence(e.target.value)); setError(null) }}
-                className={cx(campo, 'cifra', intentado && errores.vence ? campoMal : campoOk)} />
-              <input placeholder="CVV" aria-label="CVV" inputMode="numeric" value={cvv} type="password"
-                onChange={e => { setCvv(soloDigitos(e.target.value).slice(0, 4)); setError(null) }}
-                className={cx(campo, 'cifra', intentado && errores.cvv ? campoMal : campoOk)} />
-            </div>
-            <input placeholder="Titular" aria-label="Titular" value={titular} onChange={e => { setTitular(e.target.value); setError(null) }}
-              className={cx(campo, intentado && errores.titular ? campoMal : campoOk)} />
+            {medio === 'TARJETA' ? (
+              <>
+                <Segmentado etiqueta="Tipo de tarjeta" opciones={['Crédito', 'Débito'] as const} valor={tipo} onCambiar={setTipo} />
+                <Segmentado etiqueta="Marca" opciones={MARCAS} valor={marca}
+                  onCambiar={m => { setMarcaManual(m); setNumero(n => n.slice(0, largoDe(m))) }} />
+                <input inputMode="numeric" autoComplete="cc-number" placeholder="Número de tarjeta" aria-label="Número de tarjeta"
+                  value={agrupar(numero, marca)} onChange={e => cambiarNumero(e.target.value)}
+                  className={cx(campo, 'cifra tracking-wider', intentado && errores.numero ? campoMal : campoOk)} />
+                <div className="grid grid-cols-2 gap-3">
+                  <input placeholder="MM/AA" aria-label="Vencimiento" value={vence} inputMode="numeric"
+                    onChange={e => { setVence(formatearVence(e.target.value)); setError(null) }}
+                    className={cx(campo, 'cifra', intentado && errores.vence ? campoMal : campoOk)} />
+                  <input placeholder="CVV" aria-label="CVV" inputMode="numeric" value={cvv} type="password"
+                    onChange={e => { setCvv(soloDigitos(e.target.value).slice(0, 4)); setError(null) }}
+                    className={cx(campo, 'cifra', intentado && errores.cvv ? campoMal : campoOk)} />
+                </div>
+                <input placeholder="Titular" aria-label="Titular" value={titular} onChange={e => { setTitular(e.target.value); setError(null) }}
+                  className={cx(campo, intentado && errores.titular ? campoMal : campoOk)} />
+              </>
+            ) : (
+              <div className="rounded-2xl bg-white p-4">
+                <p className="flex items-center gap-1.5 text-sm font-semibold">
+                  {medio === 'PAGO_MOVIL' ? <Wallet className="size-4 text-marca" /> : <Landmark className="size-4 text-marca" />}
+                  Referencia sintética de {MEDIOS_PAGO[medio].nombre}
+                </p>
+                <p className="cifra mt-2 font-mono text-lg">{REFERENCIAS_PAGO[medio]}</p>
+                <p className="mt-2 text-xs text-slate-500">La pasarela tokeniza esta referencia. No se usa ningún dato real.</p>
+              </div>
+            )}
             <p className="flex items-start gap-1.5 text-[11px] text-slate-500">
-              <ShieldCheck className="mt-px size-3.5 shrink-0" /> Usa un número ficticio. Nunca ingreses una tarjeta real en esta demo.
+              <ShieldCheck className="mt-px size-3.5 shrink-0" /> Usa solo datos ficticios en esta demo.
             </p>
           </div>
         </motion.section>
+
+        <motion.div {...aparecer(4)} className="rounded-3xl bg-lima-suave p-4 text-sm @3xl:col-span-2">
+          <p className="font-bold text-marca-fuerte">Transparencia de comisiones (Res. SUDEBAN 063.15)</p>
+          <p className="mt-1 text-suave">Comisión de aporte 1% para todos los medios. Recargo: <b>2% solo con tarjeta</b>; pago móvil y transferencia, <b>0%</b>. El 100% de tu aporte se invierte.</p>
+        </motion.div>
       </div>
     </Plantilla>
   )

@@ -114,12 +114,14 @@ Para atender el comentario #5 de la Sesión 2 sin generar conflictos con el Trac
 
 ## 6. Registro de hallazgos y evidencias (`docs/seguridad/evidencias/`)
 
-*(Se completa tras ejecutar el pipeline sobre el PR y luego sobre `main` en el Checkpoint 2).*
+Corrida completa verificada en GitHub Actions (**Run ID `46288654285`**, commit `58f7a5f`, 29-nov-2026, con los 4 tracks integrados y los **5 jobs en verde**):
+
+![Pipeline DevSecOps en verde — 5 jobs en GitHub Actions](evidencias/actions_pipeline_verde.png)
 
 | Control | Fecha corrida | Estado | Hallazgos críticos/altos | Acción / Remediación | Evidencia |
 |---|---|---|---|---|---|
-| `tests-and-build` | *(pendiente PR)* | — | — | — | `docs/seguridad/evidencias/` |
-| `sast-bandit` | *(pendiente PR)* | — | — | — | `docs/seguridad/evidencias/bandit-report.txt` |
-| `sca-dependencies` | *(pendiente PR)* | — | — | — | `docs/seguridad/evidencias/pip-audit-report.txt` |
-| `secret-scan-gitleaks` | *(pendiente PR)* | — | — | — | `docs/seguridad/evidencias/gitleaks-report.json` |
-| `dast-owasp-zap` | *(pendiente PR)* | — | — | — | `docs/seguridad/evidencias/zap-report.md` |
+| `tests-and-build` | 29-nov-2026 | ✅ `success` (58s) | **0** — `64 passed` (`pytest`) + `tsc -b && vite build` (`553ms`) | Sin fallas; suites S2 + S3 (IA, catálogo, AES-256, auditoría) y bundle React en verde. | `evidencias/actions_pipeline_verde.png` |
+| `sast-bandit` | 29-nov-2026 | ✅ `success` (12s) | **0 High / 0 Medium** (3 Low informativos en 4.298 líneas; 0 `#nosec`) | `No issues identified.` Sin remediaciones críticas pendientes. | `evidencias/bandit-report.txt` |
+| `sca-dependencies` | 29-nov-2026 | ✅ `success` (26s) | **0 CVEs** (`pip-audit`: 0 · `npm audit`: 0) | Dependencias Python y Node limpias sin vulnerabilidades conocidas. | `evidencias/pip-audit-report.txt`, `npm-audit-report.txt` |
+| `secret-scan-gitleaks` | 29-nov-2026 | ✅ `success` (12s) | **0 secretos** (`[]` sobre historial completo `fetch-depth: 0`) | Confirmado 0 llaves, contraseñas o tokens reales en Git. | `evidencias/gitleaks-report.json` |
+| `dast-owasp-zap` | 29-nov-2026 | ✅ `success` (1m 27s) | **0 FAIL-NEW** · **64 PASS** · 4 WARN informativos/bajos | Cabeceras críticas (CSP, HSTS, X-Frame-Options, nosniff, Permissions-Policy, CORS) en PASS; las 4 advertencias (`10049`, `10055`, `10109`, `90004`) fueron revisadas y documentadas en `zap-report.md`. | `evidencias/zap-report.md`, `uvicorn.log` |
