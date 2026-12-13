@@ -6,8 +6,11 @@ Ejecutar:
 Luego abrir http://127.0.0.1:8000/docs  (Swagger UI con la especificación OpenAPI 3)
 La especificación en JSON queda en http://127.0.0.1:8000/openapi.json
 
-Autenticación SIMULADA: enviar el encabezado  Authorization: Bearer demo-token
-(en producción sería OAuth2/JWT validado en el API Gateway).
+Autenticación SIMULADA (S4 · contrato §2):
+  * token de USUARIO `utk_…` que devuelve POST /v1/usuarios: solo da acceso a los datos propios;
+  * token de OPERADOR (`operador-demo`): operaciones, cumplimiento, fiduciario y demo;
+  * `demo-token` actúa como operador solo con INVIERTEYA_MODO_DEMO=1 (por defecto en local).
+En producción serían tokens OAuth2/JWT validados en el API Gateway.
 """
 import os
 from datetime import date
@@ -22,6 +25,7 @@ from app.api import esquemas as E
 from app.core import catalogo as cat
 from app.core import tutor
 from app.core.auditoria import _extraer_ip_cliente, configurar_seguridad
+from app.core.autenticacion import ErrorAcceso, Identidad, exigir_operador, exigir_titular
 from app.core.perfil import Cuestionario
 from app.core.servicio import ErrorNegocio, InvierteYa
 
@@ -56,13 +60,33 @@ app = FastAPI(
 bitacora = configurar_seguridad(app)
 
 servicio = InvierteYa()
-seguridad = HTTPBearer(description="Simulado: usar el token `demo-token`")
-TOKEN_DEMO = os.getenv("INVIERTEYA_TOKEN_DEMO", "demo-token")
+seguridad = HTTPBearer(auto_error=False, description=(
+    "Simulado: token de usuario `utk_…` (lo devuelve el registro) o de operador `operador-demo`. "
+    "`demo-token` actúa como operador solo en modo demo."))
 
 
-def autenticado(cred: HTTPAuthorizationCredentials = Depends(seguridad)):
-    if cred.credentials != TOKEN_DEMO:
-        raise HTTPException(status_code=401, detail="Token inválido")
+def identidad(cred: HTTPAuthorizationCredentials | None = Depends(seguridad)) -> Identidad:
+    return servicio.tokens.identificar(cred.credentials if cred else None)
+
+
+def titular(usuario_id: str, ident: Identidad = Depends(identidad)) -> Identidad:
+    """Corrige el BOLA (OWASP API1): un usuario solo accede a sus propios recursos."""
+    exigir_titular(ident, usuario_id)
+    return ident
+
+
+def operador(ident: Identidad = Depends(identidad)) -> Identidad:
+    exigir_operador(ident)
+    return ident
+
+
+TITULAR, OPERADOR = [Depends(titular)], [Depends(operador)]
+
+
+@app.exception_handler(ErrorAcceso)
+def manejar_error_acceso(_, exc: ErrorAcceso):
+    return JSONResponse(status_code=exc.http, content={"codigo": exc.codigo, "mensaje": exc.mensaje},
+                        headers={"WWW-Authenticate": "Bearer"} if exc.http == 401 else None)
 
 
 @app.exception_handler(ErrorNegocio)
@@ -85,16 +109,20 @@ def _usuario_out(u) -> E.UsuarioOut:
 
 
 # ------------------------------------------------------------------ API InvierteYa
-v1 = APIRouter(prefix="/v1", dependencies=[Depends(autenticado)])
+v1 = APIRouter(prefix="/v1", dependencies=[Depends(identidad)])
+publico = APIRouter(prefix="/v1")                    # sin token: registro y política de privacidad
 
 
-@v1.post("/usuarios", response_model=E.UsuarioOut, status_code=201, tags=["Usuarios"])
+@publico.post("/usuarios", response_model=E.UsuarioOut, status_code=201, tags=["Usuarios"])
 def registrar(datos: E.RegistroIn):
-    """Registro (datos sintéticos). El email se guarda cifrado con AES-256-GCM."""
-    return _usuario_out(servicio.registrar(datos.nombre, datos.email))
+    """Registro (datos sintéticos). El email se guarda cifrado con AES-256-GCM. Devuelve el
+    **token de acceso del usuario** una sola vez (solo se guarda su hash)."""
+    u = servicio.registrar(datos.nombre, datos.email)
+    return _usuario_out(u).model_copy(update={"token_acceso": servicio.tokens.emitir(u.id),
+                                              "aviso_token": "Guárdalo: no se vuelve a mostrar."})
 
 
-@v1.post("/usuarios/{usuario_id}/kyc", response_model=E.KycOut, tags=["Usuarios"],
+@v1.post("/usuarios/{usuario_id}/kyc", dependencies=TITULAR, response_model=E.KycOut, tags=["Usuarios"],
          responses={404: {"model": E.Error}, 422: {"model": E.Error}})
 def kyc(usuario_id: str, request: Request, datos: E.KycIn | None = Body(None)):
     """KYC verificable (S4): el proveedor KYC aliado (simulado) verifica la cédula contra **SAIME**, la
@@ -107,7 +135,7 @@ def kyc(usuario_id: str, request: Request, datos: E.KycIn | None = Body(None)):
     return r
 
 
-@v1.post("/usuarios/{usuario_id}/adhesion", response_model=E.AdhesionOut, tags=["Usuarios"],
+@v1.post("/usuarios/{usuario_id}/adhesion", dependencies=TITULAR, response_model=E.AdhesionOut, tags=["Usuarios"],
          responses={404: {"model": E.Error}, 422: {"model": E.Error}})
 def adhesion(usuario_id: str, datos: E.AdhesionIn):
     """Firma electrónica del contrato de adhesión **a un fideicomiso del catálogo**: el usuario pasa a ser
@@ -121,13 +149,16 @@ def adhesion(usuario_id: str, datos: E.AdhesionIn):
 @v1.get("/fideicomisos", response_model=E.CatalogoOut, tags=["Fideicomisos"],
         responses={404: {"model": E.Error}})
 def fideicomisos(usuario_id: str | None = None,
-                 riesgo_max: int | None = Query(None, ge=1, le=5, description="Filtro por nivel de riesgo")):
+                 riesgo_max: int | None = Query(None, ge=1, le=5, description="Filtro por nivel de riesgo"),
+                 ident: Identidad = Depends(identidad)):
     """Catálogo del banco (caché diaria) con la etiqueta de idoneidad para el perfil del usuario:
     `RECOMENDADO` → `COMPATIBLE` → `POR_ENCIMA_DEL_PERFIL`."""
+    if usuario_id is not None:
+        exigir_titular(ident, usuario_id)
     return servicio.listar_fideicomisos(usuario_id, riesgo_max)
 
 
-@v1.post("/usuarios/{usuario_id}/perfil", response_model=E.PerfilOut, tags=["Perfil y tutor"],
+@v1.post("/usuarios/{usuario_id}/perfil", dependencies=TITULAR, response_model=E.PerfilOut, tags=["Perfil y tutor"],
          responses={404: {"model": E.Error}, 422: {"model": E.Error}})
 def perfil(usuario_id: str, c: E.CuestionarioS3In | E.CuestionarioIn):
     """Tanda 1 del cuestionario conversacional (formato S3; la edad sale del KYC) o el formato de
@@ -137,14 +168,14 @@ def perfil(usuario_id: str, c: E.CuestionarioS3In | E.CuestionarioIn):
     return servicio.evaluar_perfil(usuario_id, Cuestionario(**c.model_dump()))
 
 
-@v1.patch("/usuarios/{usuario_id}/perfil/tanda2", response_model=E.PerfilOut, tags=["Perfil y tutor"],
+@v1.patch("/usuarios/{usuario_id}/perfil/tanda2", dependencies=TITULAR, response_model=E.PerfilOut, tags=["Perfil y tutor"],
           responses={404: {"model": E.Error}, 422: {"model": E.Error}})
 def perfil_tanda2(usuario_id: str, datos: E.Tanda2In):
     """'Afinemos tu perfil': hogar + quiz amistoso. Recalcula con la Tanda 1 guardada."""
     return servicio.completar_tanda2(usuario_id, datos.dependientes, datos.quiz_aciertos)
 
 
-@v1.post("/usuarios/{usuario_id}/perfil/revision", response_model=E.RevisionOut, status_code=201,
+@v1.post("/usuarios/{usuario_id}/perfil/revision", dependencies=TITULAR, response_model=E.RevisionOut, status_code=201,
          tags=["Perfil y tutor"], responses={404: {"model": E.Error}, 422: {"model": E.Error}})
 def perfil_revision(usuario_id: str, datos: E.RevisionIn):
     """Botón 'No estoy de acuerdo con mi perfil': el caso pasa a revisión de un asesor humano."""
@@ -160,13 +191,14 @@ def leccion(paso: E.Paso, perfil: E.Perfil = "CONSERVADOR",
 
 @v1.post("/aportes", response_model=E.AporteOut, status_code=201, tags=["Aportes"],
          responses={404: {"model": E.Error}, 422: {"model": E.Error}})
-def crear_aporte(datos: E.AporteIn,
+def crear_aporte(datos: E.AporteIn, ident: Identidad = Depends(identidad),
                  idempotency_key: str = Header(..., alias="Idempotency-Key",
                                                description="Evita cobros dobles si se reintenta")):
     """Diagramas 1-3: autoriza, captura y asigna unidades **en cada fideicomiso de la distribución**;
     reversa ante timeout o falla. Comisión transparente: 1% de aporte + 2% de recargo solo con TARJETA
     (se cobra encima: se invierte el 100% del monto). Si se repite la misma Idempotency-Key, devuelve
     el resultado original (`duplicado: true`)."""
+    exigir_titular(ident, datos.usuario_id)
     distribucion = [d.model_dump() for d in datos.distribucion] if datos.distribucion else None
     return servicio.crear_aporte(datos.usuario_id, round(datos.monto * 100), datos.token_tarjeta,
                                  idempotency_key, distribucion=distribucion, medio_pago=datos.medio_pago)
@@ -174,13 +206,36 @@ def crear_aporte(datos: E.AporteIn,
 
 @v1.get("/aportes/{aporte_id}", response_model=E.AporteOut, tags=["Aportes"],
         responses={404: {"model": E.Error}})
-def ver_aporte(aporte_id: str):
+def ver_aporte(aporte_id: str, ident: Identidad = Depends(identidad)):
     if aporte_id not in servicio.aportes:
         raise HTTPException(status_code=404, detail="Aporte no encontrado")
+    exigir_titular(ident, servicio.aportes[aporte_id]["usuario_id"])
     return servicio.aportes[aporte_id]
 
 
-@v1.get("/usuarios/{usuario_id}/portafolio", response_model=E.PortafolioOut, tags=["Aportes"],
+# ---------- Rescates (S4 · contrato §5)
+@v1.post("/rescates", response_model=E.RescateOut, status_code=201, tags=["Aportes"],
+         responses={403: {"model": E.Error}, 404: {"model": E.Error}, 422: {"model": E.Error}})
+def crear_rescate(datos: E.RescateIn, ident: Identidad = Depends(identidad),
+                  idempotency_key: str = Header(..., alias="Idempotency-Key",
+                                                description="Evita rescatar dos veces si se reintenta")):
+    """Rescate de unidades (retiro): por `unidades` **o** por `monto`, de un fideicomiso. Se valora con el
+    valor de la unidad del día y se paga T+n hábiles (`rescate_dias` del catálogo) por Pago Móvil o
+    transferencia. Es distinto del reverso. Sin comisión en el MVP."""
+    exigir_titular(ident, datos.usuario_id)
+    return servicio.solicitar_rescate(datos.usuario_id, datos.fideicomiso_id, idempotency_key,
+                                      unidades=datos.unidades, monto=datos.monto,
+                                      destino_tipo=datos.destino.tipo, token_destino=datos.destino.token_destino)
+
+
+@v1.get("/usuarios/{usuario_id}/rescates", dependencies=TITULAR, response_model=list[E.RescateOut],
+        tags=["Aportes"], responses={403: {"model": E.Error}, 404: {"model": E.Error}})
+def rescates(usuario_id: str):
+    """Rescates del usuario, del más reciente al más antiguo."""
+    return servicio.rescates_usuario(usuario_id)
+
+
+@v1.get("/usuarios/{usuario_id}/portafolio", dependencies=TITULAR, response_model=E.PortafolioOut, tags=["Aportes"],
         responses={404: {"model": E.Error}})
 def portafolio(usuario_id: str):
     """Consolidado total y desglose por fideicomiso."""
@@ -188,7 +243,7 @@ def portafolio(usuario_id: str):
 
 
 # ---------- IA predictiva (Daniel: ia/predictor_abandono.py · ia/pronostico_flujos.py)
-@v1.get("/usuarios/{usuario_id}/riesgo-abandono", response_model=E.RiesgoAbandonoOut,
+@v1.get("/usuarios/{usuario_id}/riesgo-abandono", dependencies=TITULAR, response_model=E.RiesgoAbandonoOut,
         tags=["IA predictiva"], responses={404: {"model": E.Error}})
 def riesgo_abandono(usuario_id: str, simular_inactivo: bool = Query(
         False, description="Solo demo: simula un usuario inactivo para mostrar el aviso suave")):
@@ -197,7 +252,7 @@ def riesgo_abandono(usuario_id: str, simular_inactivo: bool = Query(
     return servicio.riesgo_abandono(usuario_id, simular_inactivo)
 
 
-@v1.get("/fiduciario/pronostico-flujos", response_model=E.PronosticoOut, tags=["IA predictiva"],
+@v1.get("/fiduciario/pronostico-flujos", dependencies=OPERADOR, response_model=E.PronosticoOut, tags=["IA predictiva"],
         responses={503: {"model": E.Error}})
 def pronostico_flujos():
     """Pronóstico de flujos netos por fideicomiso (mañana y 7 días) para planificar los lotes."""
@@ -205,7 +260,7 @@ def pronostico_flujos():
 
 
 # ---------- Privacidad y habeas data
-@v1.put("/usuarios/{usuario_id}/consentimiento", response_model=E.ConsentimientoOut, tags=["Privacidad"],
+@v1.put("/usuarios/{usuario_id}/consentimiento", dependencies=TITULAR, response_model=E.ConsentimientoOut, tags=["Privacidad"],
         responses={404: {"model": E.Error}, 422: {"model": E.Error}})
 def consentimiento(usuario_id: str, datos: E.ConsentimientoIn):
     """Otorga o retira, en cualquier momento, consentimientos separados de los términos. Registra la
@@ -214,17 +269,19 @@ def consentimiento(usuario_id: str, datos: E.ConsentimientoIn):
                                               datos.version_politica)
 
 
-@v1.get("/usuarios/{usuario_id}/datos-personales", response_model=E.DatosPersonalesOut, tags=["Privacidad"],
+@v1.get("/usuarios/{usuario_id}/datos-personales", dependencies=TITULAR, response_model=E.DatosPersonalesOut, tags=["Privacidad"],
         responses={404: {"model": E.Error}})
-def datos_personales(usuario_id: str, request: Request):
+def datos_personales(usuario_id: str, request: Request, ident: Identidad = Depends(titular)):
     """Derecho de acceso (Constitución art. 28): qué datos guardamos, para qué, con quién, cuánto tiempo,
-    cómo se protegen y **quién los consultó**. Cada consulta queda en la bitácora."""
-    r = servicio.datos_personales(usuario_id)
-    _auditar(request, usuario_id, "CONSULTA_DATOS_PERSONALES", "repositorio_datos_personales")
+    cómo se protegen y **quién los consultó**. Cada consulta queda en la bitácora. Si consulta un
+    operador, email y cédula salen enmascarados y queda registrado como `ACCESO_OPERADOR_DATOS`."""
+    r = servicio.datos_personales(usuario_id, quien=ident.quien)
+    _auditar(request, usuario_id, "CONSULTA_DATOS_PERSONALES" if not ident.es_operador
+             else "ACCESO_OPERADOR_DATOS", "repositorio_datos_personales")
     return r
 
 
-@v1.patch("/usuarios/{usuario_id}/datos-personales", response_model=E.DatosPersonalesOut, tags=["Privacidad"],
+@v1.patch("/usuarios/{usuario_id}/datos-personales", dependencies=TITULAR, response_model=E.DatosPersonalesOut, tags=["Privacidad"],
           responses={404: {"model": E.Error}, 422: {"model": E.Error}})
 def rectificar_datos_personales(usuario_id: str, datos: E.RectificacionIn, request: Request):
     """Derecho de rectificación (art. 28): nombre y email. Se vuelven a cifrar y queda el historial
@@ -234,7 +291,7 @@ def rectificar_datos_personales(usuario_id: str, datos: E.RectificacionIn, reque
     return r
 
 
-@v1.get("/usuarios/{usuario_id}/datos-personales/exportar", response_model=E.ExportacionOut,
+@v1.get("/usuarios/{usuario_id}/datos-personales/exportar", dependencies=TITULAR, response_model=E.ExportacionOut,
         tags=["Privacidad"], responses={404: {"model": E.Error}})
 def exportar_datos_personales(usuario_id: str, request: Request):
     """Portabilidad: descarga en JSON todos tus datos y el detalle de tus aportes y rescates."""
@@ -244,14 +301,14 @@ def exportar_datos_personales(usuario_id: str, request: Request):
         "Content-Disposition": f'attachment; filename="invierteya_datos_{usuario_id}.json"'})
 
 
-@v1.delete("/usuarios/{usuario_id}/datos-personales", response_model=E.SupresionOut, tags=["Privacidad"],
+@v1.delete("/usuarios/{usuario_id}/datos-personales", dependencies=TITULAR, response_model=E.SupresionOut, tags=["Privacidad"],
            responses={404: {"model": E.Error}})
 def suprimir_datos_personales(usuario_id: str):
     """Derecho de supresión: anonimiza los datos de uso; conserva solo el registro contable (LC/FT)."""
     return servicio.suprimir_datos(usuario_id)
 
 
-@v1.get("/fiduciario/informe-agregado", response_model=E.InformeAgregadoOut, tags=["Privacidad"])
+@v1.get("/fiduciario/informe-agregado", dependencies=OPERADOR, response_model=E.InformeAgregadoOut, tags=["Privacidad"])
 def informe_agregado():
     """Capa Oro: saldo por perfil y fideicomiso de quienes consintieron; las celdas con < 10 personas
     se suprimen. Nunca se comparten ni venden datos individuales."""
@@ -259,14 +316,14 @@ def informe_agregado():
 
 
 # ---------- Cumplimiento (RegTech · S4): la IA solo alerta; decide el oficial de cumplimiento
-@v1.get("/cumplimiento/alertas", response_model=list[E.AlertaOut], tags=["Cumplimiento"])
+@v1.get("/cumplimiento/alertas", dependencies=OPERADOR, response_model=list[E.AlertaOut], tags=["Cumplimiento"])
 def alertas(estado: str | None = Query(None, pattern="^(PENDIENTE|DESCARTADA|ESCALADA)$")):
     """Cola de alertas AML (reglas de tipologías + Isolation Forest), de mayor a menor riesgo. El usuario
     aparece con su seudónimo; nunca se le informa de la alerta (prohibición de revelación)."""
     return servicio.alertas_aml(estado)
 
 
-@v1.patch("/cumplimiento/alertas/{alerta_id}", response_model=E.AlertaOut, tags=["Cumplimiento"],
+@v1.patch("/cumplimiento/alertas/{alerta_id}", dependencies=OPERADOR, response_model=E.AlertaOut, tags=["Cumplimiento"],
           responses={404: {"model": E.Error}, 422: {"model": E.Error}})
 def decidir_alerta(alerta_id: str, datos: E.DecisionAlertaIn, request: Request):
     """Decisión HUMANA con motivo obligatorio: `DESCARTAR` o `ESCALAR`. Escalar genera el borrador del
@@ -276,20 +333,20 @@ def decidir_alerta(alerta_id: str, datos: E.DecisionAlertaIn, request: Request):
     return r
 
 
-@v1.get("/cumplimiento/reportes/{reporte_id}", response_model=E.ReporteOut, tags=["Cumplimiento"],
+@v1.get("/cumplimiento/reportes/{reporte_id}", dependencies=OPERADOR, response_model=E.ReporteOut, tags=["Cumplimiento"],
         responses={404: {"model": E.Error}})
 def reporte(reporte_id: str):
     """Borrador del reporte de actividad sospechosa (sellado con SHA-256)."""
     return servicio.reporte_sospechoso(reporte_id)
 
 
-@v1.get("/cumplimiento/metricas", response_model=E.MetricasAmlOut, tags=["Cumplimiento"])
+@v1.get("/cumplimiento/metricas", dependencies=OPERADOR, response_model=E.MetricasAmlOut, tags=["Cumplimiento"])
 def metricas_aml():
     """Métricas del modelo AML (datos sintéticos) y conteo de alertas por estado."""
     return servicio.metricas_aml()
 
 
-@v1.post("/cumplimiento/kyc/{usuario_id}/decision", response_model=E.KycOut, tags=["Cumplimiento"],
+@v1.post("/cumplimiento/kyc/{usuario_id}/decision", dependencies=OPERADOR, response_model=E.KycOut, tags=["Cumplimiento"],
          responses={404: {"model": E.Error}, 422: {"model": E.Error}})
 def decidir_kyc(usuario_id: str, datos: E.DecisionKycIn, request: Request):
     """El oficial de cumplimiento del banco decide un KYC en `REVISION_MANUAL` (PEP o biometría dudosa)."""
@@ -298,7 +355,7 @@ def decidir_kyc(usuario_id: str, datos: E.DecisionKycIn, request: Request):
     return r
 
 
-@v1.post("/operaciones/rescreening", response_model=E.RescreeningOut, tags=["Cumplimiento"])
+@v1.post("/operaciones/rescreening", dependencies=OPERADOR, response_model=E.RescreeningOut, tags=["Cumplimiento"])
 def rescreening(request: Request, demo_usuario_id: str | None = Query(
         None, description="Solo demo: agrega la cédula de este usuario a la lista ONU sintética antes del cribado")):
     """Re-cribado periódico contra las listas vigentes (lo ejecuta el job programado). Una coincidencia
@@ -308,7 +365,7 @@ def rescreening(request: Request, demo_usuario_id: str | None = Query(
     return r
 
 
-@v1.post("/demo/actividad-sospechosa", response_model=E.ActividadSospechosaOut, tags=["Cumplimiento"],
+@v1.post("/demo/actividad-sospechosa", dependencies=OPERADOR, response_model=E.ActividadSospechosaOut, tags=["Cumplimiento"],
          responses={404: {"model": E.Error}, 422: {"model": E.Error}})
 def actividad_sospechosa(usuario_id: str, tipologia: E.Tipologia = "FRACCIONAMIENTO"):
     """Solo demo: genera operaciones SINTÉTICAS (no mueven dinero) que disparan la tipología pedida."""
@@ -316,7 +373,7 @@ def actividad_sospechosa(usuario_id: str, tipologia: E.Tipologia = "FRACCIONAMIE
 
 
 # ---------- Operaciones
-@v1.post("/operaciones/cierre", tags=["Operaciones"])
+@v1.post("/operaciones/cierre", dependencies=OPERADOR, tags=["Operaciones"])
 def cierre(fecha: date | None = None, inyectar_descuadre: bool = False):
     """Job T+1: liquidación de la pasarela, abono a cada fideicomiso, conciliación en 3 niveles por
     fideicomiso y propuesta de órdenes por lote (InvierteYa propone, el fiduciario aprueba).
@@ -324,20 +381,20 @@ def cierre(fecha: date | None = None, inyectar_descuadre: bool = False):
     return servicio.cerrar_dia(fecha or date.today(), inyectar_descuadre)
 
 
-@v1.post("/operaciones/kms/rotar", response_model=E.RotacionLlavesOut, tags=["Operaciones"])
+@v1.post("/operaciones/kms/rotar", dependencies=OPERADOR, response_model=E.RotacionLlavesOut, tags=["Operaciones"])
 def rotar_llaves():
     """KMS SIMULADO: rota la llave maestra y re-envuelve las llaves de datos (los datos no se re-cifran)."""
     return servicio.rotar_llaves()
 
 
-@v1.get("/operaciones/auditoria", tags=["Operaciones"])
+@v1.get("/operaciones/auditoria", dependencies=OPERADOR, tags=["Operaciones"])
 def auditoria(usuario_id: str | None = None, limite: int = Query(50, ge=1, le=500)):
     """Bitácora inmutable (Res. SUDEBAN 001.21) y verificación de la cadena SHA-256."""
     return {"integra": bitacora.verificar_integridad(),
             "registros": bitacora.listar(usuario_id=usuario_id, limite=limite)}
 
 
-@v1.post("/demo/forzar-escenario", tags=["Operaciones"])
+@v1.post("/demo/forzar-escenario", dependencies=OPERADOR, tags=["Operaciones"])
 def forzar(escenarios: list[str] = Query(..., description=(
         "APROBADA, 51, 05, 59, TIMEOUT, FALLA_CAPTURA, REVERSO_SIN_RESPUESTA")),
            reemplazar: bool = Query(False, description="Vacía la cola antes de agregar los escenarios")):
@@ -348,7 +405,7 @@ def forzar(escenarios: list[str] = Query(..., description=(
     return {"forzados": servicio.pasarela.forzados}
 
 
-@v1.post("/demo/reiniciar", tags=["Operaciones"])
+@v1.post("/demo/reiniciar", dependencies=OPERADOR, tags=["Operaciones"])
 def reiniciar_demo():
     """Solo para la demo: borra usuarios, aportes, cierres y escenarios forzados (todo vive en memoria)."""
     global servicio
@@ -414,9 +471,6 @@ def liquidacion(fecha: date):
 
 
 # ------------------------------------------------------------------ Público (sin token)
-publico = APIRouter(prefix="/v1")
-
-
 @publico.get("/privacidad/politica", response_model=E.PoliticaOut, tags=["Privacidad"])
 def politica_privacidad():
     """Política de privacidad vigente (versionada). Se registra qué versión acepta cada usuario."""

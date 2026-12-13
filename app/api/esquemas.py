@@ -30,6 +30,45 @@ class UsuarioOut(BaseModel):
     kyc_aprobado: bool
     adhesion_firmada: bool
     perfil: str | None
+    token_acceso: str | None = Field(None, description="Solo en el registro: se muestra una vez (S4)")
+    aviso_token: str | None = None
+
+
+# ---------------------------------------------------------------- rescates (S4 · contrato §5)
+class DestinoRescate(BaseModel):
+    tipo: Literal["PAGO_MOVIL", "TRANSFERENCIA"]
+    token_destino: str = Field(..., min_length=4, max_length=120,
+                               description="Cuenta o teléfono TOKENIZADO por la pasarela (nunca en claro)")
+
+
+class RescateIn(BaseModel):
+    usuario_id: str
+    fideicomiso_id: str = Field(..., examples=["rf_usd"])
+    unidades: str | None = Field(None, pattern=r"^\d+(\.\d{1,4})?$", examples=["10.0000"])
+    monto: str | None = Field(None, pattern=r"^\d+(\.\d{1,2})?$", examples=[None],
+                              description="USD; se envía unidades O monto, nunca ambos")
+    destino: DestinoRescate
+
+
+class RescateOut(BaseModel):
+    id: str
+    usuario_id: str
+    fideicomiso_id: str
+    nombre_fideicomiso: str
+    estado: Literal["SOLICITADO", "VENTA_EJECUTADA", "LIQUIDADO"]
+    unidades: str
+    valor_unidad: str
+    monto_bruto: str
+    comision_rescate_usd: str
+    monto_neto: str
+    destino_tipo: str
+    fecha_solicitud: str
+    fecha_liquidacion: str
+    dias_liquidacion: str
+    mensaje: str
+    leccion: dict | None
+    eventos: list[dict]
+    duplicado: bool = False
 
 
 class KycIn(BaseModel):
