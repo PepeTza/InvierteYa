@@ -39,7 +39,7 @@ Este documento responde, observación por observación, a toda la retroalimentac
 ### 4.1 C4 · Nivel 1 (contexto)
 
 ```mermaid
-flowchart LR
+flowchart TB
     U([Inversionista<br/>ahorra desde $5]) -->|app web / móvil| IY[InvierteYa<br/>plataforma + IA]
     OF([Oficial de cumplimiento<br/>del banco]) -->|consola de cumplimiento| IY
     IY -->|token de pago, cobro, reverso| PAS[Pasarela aliada<br/>certificada PCI]
