@@ -64,7 +64,7 @@ sequenceDiagram
 
 ### 1.3 Re-cribado periódico
 
-- **`POST /v1/operaciones/rescreening`** vuelve a cribar a todos los usuarios aprobados contra la versión vigente de las listas. Lo ejecuta el job programado del Track 2.
+- **`POST /v1/operaciones/rescreening`** vuelve a cribar a todos los usuarios aprobados contra la versión vigente de las listas. Lo ejecuta a diario el control C3 de `seguridad-programada.yml`.
 - Una **coincidencia nueva no congela fondos en automático**: pasa el KYC a `REVISION_MANUAL` y abre una alerta AML de nivel `ALTO` (tipología `LISTA`) para el oficial.
 - Cada usuario tiene su `proximo_cribado`, a 30 días.
 
@@ -188,7 +188,7 @@ score_final = max(score_reglas, score_modelo)  →  < 0,5 sin alerta · 0,5-0,8 
 | **Minimización**: email y cédula enmascarados fuera de la vista del titular; seudónimo en AML | `datos_personales(quien="operador")`, alertas | RT-09, RT-19 |
 | Cifrado en reposo de la cédula y la fecha de nacimiento | AES-256-GCM (`CifradorCampos`) | RT-04 |
 
-**Pendiente del Track 2 (Ronald):** el token por usuario, que corrige el BOLA. Mientras tanto todos los endpoints aceptan `demo-token`, y `datos_personales` ya distingue `titular` de `operador` para cuando se conecte la autenticación.
+**Autenticación (integrada en la S4):** cada usuario tiene su propio token y solo accede a sus recursos; el operador usa un token aparte y ve los datos enmascarados, con el acceso registrado como `ACCESO_OPERADOR_DATOS` (`app/core/autenticacion.py`; pruebas AU-01 a AU-06). El `demo-token` solo funciona como operador en modo demo.
 
 ---
 

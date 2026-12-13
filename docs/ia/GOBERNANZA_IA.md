@@ -91,7 +91,7 @@ Ningún modelo usa **nombre, cédula, sexo, ubicación, nacionalidad ni el PAN**
 
 ## 5. Monitoreo de los modelos *(Track 4)*
 
-Contrato S4 §8.2. `ia/monitoreo_modelos.py` lo ejecuta a diario el job programado (Track 2) y lo expone en `GET /v1/operaciones/monitoreo-modelos`.
+Contrato S4 §8.2. `ia/monitoreo_modelos.py` lo ejecuta a diario el control C5 de `seguridad-programada.yml` y lo expone en `GET /v1/operaciones/monitoreo-modelos`.
 
 | Señal | Cómo se mide | Umbral | Acción |
 |---|---|---|---|
