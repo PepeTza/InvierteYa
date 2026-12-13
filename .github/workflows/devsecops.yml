@@ -73,7 +73,7 @@ jobs:
 
       - name: Subir reporte Bandit
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: bandit-report
           path: bandit-report.txt
@@ -116,7 +116,7 @@ jobs:
 
       - name: Subir reportes SCA
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sca-reports
           path: |
@@ -141,7 +141,7 @@ jobs:
 
       - name: Subir reporte Gitleaks
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: gitleaks-report
           path: gitleaks-report.json
@@ -188,7 +188,7 @@ jobs:
 
       - name: Subir reportes OWASP ZAP
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: zap-reports
           path: |

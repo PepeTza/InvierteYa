@@ -31,7 +31,7 @@ jobs:
           set -o pipefail
           pip install bandit
           bandit -r app ia scripts -ll 2>&1 | tee bandit-report.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: bandit-report-${{ github.run_id }}
@@ -60,7 +60,7 @@ jobs:
           set -o pipefail
           npm ci --prefix frontend
           npm audit --prefix frontend --audit-level=high 2>&1 | tee npm-audit-report.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: sca-reports-${{ github.run_id }}
@@ -79,7 +79,7 @@ jobs:
         run: |
           docker run --rm -v "${{ github.workspace }}:/repo" zricethezav/gitleaks:latest \
             detect --source=/repo --redact --report-format json --report-path /repo/gitleaks-report.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: gitleaks-report-${{ github.run_id }}
@@ -100,7 +100,7 @@ jobs:
         env:
           PYTHONIOENCODING: utf-8
         run: python scripts/controles_programados.py --salida controles-report.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: controles-report-${{ github.run_id }}
@@ -130,7 +130,7 @@ jobs:
           docker run --rm --network host -v "${{ github.workspace }}:/zap/wrk:rw" \
             -t ghcr.io/zaproxy/zaproxy:stable \
             zap-baseline.py -t http://127.0.0.1:8000 -r zap-report.html -w zap-report.md -I
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: zap-reports-${{ github.run_id }}
