@@ -84,6 +84,11 @@ Las pruebas HTTP de S3 (`test_catalogo_s3.py::test_cp56…`, `test_auditoria_s3.
 | `ALERTA_NO_EXISTE` | 404 | `PATCH` o `GET` de una alerta inexistente |
 | `ALERTA_YA_RESUELTA` | 422 | Se decide sobre una alerta ya descartada o escalada |
 | `REPORTE_NO_EXISTE` | 404 | `GET /v1/cumplimiento/reportes/{id}` inexistente |
+| `KYC_NO_EN_REVISION` | 422 | Se decide (§4.4) un KYC que no está en `REVISION_MANUAL` |
+| `MOTIVO_REQUERIDO` | 422 | Decisión de KYC o de alerta con un motivo de menos de 10 caracteres |
+| `SIN_CAMBIOS` | 422 | `PATCH /datos-personales` sin ningún campo |
+| `POLITICA_DESACTUALIZADA` | 422 | `version_politica` distinta de la vigente |
+| `TIPOLOGIA_INVALIDA` | 422 | Tipología desconocida en `/v1/demo/actividad-sospechosa` |
 
 ---
 
@@ -128,7 +133,7 @@ Nivel de riesgo LC/FT: `BAJO`, `MEDIO` (PEP o biometría límite) o `ALTO` (coin
   | `V-00000002` | PEP → `REVISION_MANUAL` |
   | `V-99999999` | SAIME `NO_EXISTE` → `RECHAZADO` |
 
-  Con `selfie_token: "sel_demo_dudosa"` la biometría da 0,72 → `REVISION_MANUAL`.
+  Con `selfie_token: "sel_demo_dudosa"` la biometría da 0,72 → `REVISION_MANUAL`; con `"sel_demo_falla"` da 0,40 → `RECHAZADO`. Una fecha de nacimiento que da menos de 18 años → `RECHAZADO`.
 - **Compatibilidad S3:** con un cuerpo `{"edad": 24}` o vacío se usa una identidad de demo limpia con esa edad (resultado `APROBADO`).
 - La cédula y la fecha de nacimiento se guardan **cifradas** (AES-256-GCM, `CifradorCampos`).
 
@@ -374,18 +379,30 @@ Responde a la retroalimentación S3-3.
 
 ---
 
-## 9. Auditoría (Track 2 · `app/core/auditoria.py`)
+## 9. Auditoría
 
-Operaciones sensibles nuevas que se agregan a `_RUTAS_SENSIBLES` (formato S3: `{timestamp, usuario_id, ip, operacion, origen, destino, hash_previo, hash_actual}`):
+Formato S3: `{timestamp, usuario_id, ip, operacion, origen, destino, hash_previo, hash_actual}`.
 
-| Método y ruta | Operación |
+**Track 1 (implementado).** Estas operaciones se registran **explícitamente desde `app/main.py`** con `bitacora.registrar(...)`, para incluir el resultado o la decisión en la operación. **Track 2 no debe agregarlas a `_RUTAS_SENSIBLES`**, porque se duplicarían.
+
+| Método y ruta | Operación registrada |
 |---|---|
-| `POST /v1/usuarios/{id}/kyc` | `VERIFICACION_KYC` |
-| `POST /v1/cumplimiento/kyc/{id}/decision` | `DECISION_KYC` |
-| `POST /v1/rescates` | `RESCATE` |
-| `GET /v1/usuarios/{id}/datos-personales` y `/exportar` | `CONSULTA_DATOS_PERSONALES` |
+| `POST /v1/usuarios/{id}/kyc` | `VERIFICACION_KYC:<estado>` |
+| `POST /v1/cumplimiento/kyc/{id}/decision` | `DECISION_KYC:<decisión>` |
+| `GET /v1/usuarios/{id}/datos-personales` | `CONSULTA_DATOS_PERSONALES` |
+| `GET /v1/usuarios/{id}/datos-personales/exportar` | `EXPORTACION_DATOS_PERSONALES` |
 | `PATCH /v1/usuarios/{id}/datos-personales` | `RECTIFICACION_DATOS` |
-| `PATCH /v1/cumplimiento/alertas/{id}` | `DECISION_ALERTA_AML` |
+| `PATCH /v1/cumplimiento/alertas/{id}` | `DECISION_ALERTA_AML:<decisión>` |
 | `POST /v1/operaciones/rescreening` | `RESCREENING_LISTAS` |
+
+**Track 2 (`app/core/auditoria.py`).** Agrega a `_RUTAS_SENSIBLES` estas operaciones:
+- `POST /v1/rescates` → `RESCATE`;
+- el acceso de operador a datos de usuarios → `ACCESO_OPERADOR_DATOS`.
+
+Cuando el token de operador lea datos personales, debe llamar a `servicio.datos_personales(id, quien="operador")`, que enmascara email y cédula.
+
+**Integración del rescate con AML (Track 2).**
+- Después de crear el rescate, llamar a `servicio.monitorear_operacion(usuario_id, "RESCATE", monto_usd, momento, rescate_id)`. Así se evalúa la tipología `PASS_THROUGH`.
+- Guardar los rescates en `servicio.rescates` (dict `id → rescate` con `usuario_id`), para que la exportación de habeas data los incluya.
 
 Además, el job programado diario llama a `BitacoraAuditoria.verificar_integridad()` y falla (abriendo un *issue*) si la cadena está rota.

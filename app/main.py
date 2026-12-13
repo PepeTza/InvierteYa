@@ -1,4 +1,4 @@
-"""API de InvierteYa (MVP · Sesión 3) + banco fiduciario y pasarela de pago SIMULADOS.
+"""API de InvierteYa (MVP · Sesión 3 → Sesión 4) + banco fiduciario y pasarela de pago SIMULADOS.
 
 Ejecutar:
     pip install -r requirements.txt
@@ -13,7 +13,7 @@ import os
 from datetime import date
 from pathlib import Path
 
-from fastapi import APIRouter, Body, Depends, FastAPI, Header, HTTPException, Query
+from fastapi import APIRouter, Body, Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -21,7 +21,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from app.api import esquemas as E
 from app.core import catalogo as cat
 from app.core import tutor
-from app.core.auditoria import configurar_seguridad
+from app.core.auditoria import _extraer_ip_cliente, configurar_seguridad
 from app.core.perfil import Cuestionario
 from app.core.servicio import ErrorNegocio, InvierteYa
 
@@ -36,12 +36,16 @@ app = FastAPI(
         "casa de bolsa, CVV y KMS. Solo datos sintéticos."
     ),
     openapi_tags=[
-        {"name": "Usuarios", "description": "Registro, KYC simulado y contrato de adhesión por fideicomiso"},
+        {"name": "Usuarios", "description": "Registro, KYC verificable (SAIME, biometría, ONU/OFAC/PEP) y "
+                                            "contrato de adhesión por fideicomiso"},
         {"name": "Fideicomisos", "description": "Catálogo del banco etiquetado por idoneidad"},
         {"name": "Perfil y tutor", "description": "Cuestionario en 2 tandas, perfil, revisión humana y lecciones"},
         {"name": "Aportes", "description": "Aporte repartido, comisiones, unidades por fideicomiso y reverso"},
         {"name": "IA predictiva", "description": "Riesgo de abandono (solo sugiere) y pronóstico de flujos"},
-        {"name": "Privacidad", "description": "Consentimiento, habeas data (art. 28) e informes agregados Oro"},
+        {"name": "Privacidad", "description": "Consentimiento, habeas data (art. 28: acceso, rectificación, "
+                                              "exportación, supresión) e informes agregados Oro"},
+        {"name": "Cumplimiento", "description": "RegTech: alertas AML con IA para el oficial de cumplimiento, "
+                                                "reportes y decisiones humanas de KYC"},
         {"name": "Operaciones", "description": "Cierre del día (conciliación por fideicomiso), batch, KMS y auditoría"},
         {"name": "Banco fiduciario simulado", "description": "Catálogo que publica el banco (mock)"},
         {"name": "Pasarela simulada", "description": "Lo que expone la pasarela aliada (mock)"},
@@ -63,8 +67,16 @@ def autenticado(cred: HTTPAuthorizationCredentials = Depends(seguridad)):
 
 @app.exception_handler(ErrorNegocio)
 def manejar_error_negocio(_, exc: ErrorNegocio):
-    codigo_http = {"USUARIO_NO_EXISTE": 404, "PRONOSTICO_NO_DISPONIBLE": 503}.get(exc.codigo, 422)
+    codigo_http = {"USUARIO_NO_EXISTE": 404, "PRONOSTICO_NO_DISPONIBLE": 503, "ALERTA_NO_EXISTE": 404,
+                   "REPORTE_NO_EXISTE": 404}.get(exc.codigo, 422)
     return JSONResponse(status_code=codigo_http, content={"codigo": exc.codigo, "mensaje": exc.mensaje})
+
+
+def _auditar(request: Request, usuario_id: str | None, operacion: str, destino: str):
+    """Bitácora SHA-256 de las decisiones humanas y de los accesos a datos personales (contrato S4 §9).
+    Se registran aquí, y no en el middleware, para no duplicar eventos."""
+    bitacora.registrar(usuario_id=usuario_id or "no_identificado", ip=_extraer_ip_cliente(request),
+                       operacion=operacion, origen="api_invierteya", destino=destino)
 
 
 def _usuario_out(u) -> E.UsuarioOut:
@@ -83,11 +95,16 @@ def registrar(datos: E.RegistroIn):
 
 
 @v1.post("/usuarios/{usuario_id}/kyc", response_model=E.KycOut, tags=["Usuarios"],
-         responses={404: {"model": E.Error}})
-def kyc(usuario_id: str, datos: E.KycIn | None = Body(None)):
-    """Proveedor de KYC SIMULADO (siempre aprueba) y aporta la edad, que ya no se pregunta en el
-    cuestionario. La edad se guarda cifrada (AES-256-GCM). El resultado se comparte con el fiduciario."""
-    return servicio.aprobar_kyc(usuario_id, datos.edad if datos else None)
+         responses={404: {"model": E.Error}, 422: {"model": E.Error}})
+def kyc(usuario_id: str, request: Request, datos: E.KycIn | None = Body(None)):
+    """KYC verificable (S4): el proveedor KYC aliado (simulado) verifica la cédula contra **SAIME**, la
+    prueba de vida y biometría, y las listas **ONU, OFAC y PEP**; el **banco fiduciario** (sujeto obligado)
+    decide. Estados: `APROBADO`, `REVISION_MANUAL` (lo decide un oficial) o `RECHAZADO`. La cédula y la
+    fecha de nacimiento se guardan cifradas. Sin `cedula` usa una identidad de demo (compatibilidad S3)."""
+    d = datos or E.KycIn()
+    r = servicio.verificar_kyc(usuario_id, d.cedula, d.fecha_nacimiento, d.selfie_token, d.edad)
+    _auditar(request, usuario_id, f"VERIFICACION_KYC:{r['kyc']}", "proveedor_kyc_y_fiduciario")
+    return r
 
 
 @v1.post("/usuarios/{usuario_id}/adhesion", response_model=E.AdhesionOut, tags=["Usuarios"],
@@ -191,15 +208,40 @@ def pronostico_flujos():
 @v1.put("/usuarios/{usuario_id}/consentimiento", response_model=E.ConsentimientoOut, tags=["Privacidad"],
         responses={404: {"model": E.Error}, 422: {"model": E.Error}})
 def consentimiento(usuario_id: str, datos: E.ConsentimientoIn):
-    """Otorga o retira, en cualquier momento, consentimientos separados de los términos."""
-    return servicio.actualizar_consentimiento(usuario_id, datos.informes_agregados, datos.alertas_ahorro)
+    """Otorga o retira, en cualquier momento, consentimientos separados de los términos. Registra la
+    versión de la política de privacidad aceptada."""
+    return servicio.actualizar_consentimiento(usuario_id, datos.informes_agregados, datos.alertas_ahorro,
+                                              datos.version_politica)
 
 
 @v1.get("/usuarios/{usuario_id}/datos-personales", response_model=E.DatosPersonalesOut, tags=["Privacidad"],
         responses={404: {"model": E.Error}})
-def datos_personales(usuario_id: str):
-    """Derecho de acceso (Constitución art. 28): qué datos guardamos, para qué, con quién y cómo se protegen."""
-    return servicio.datos_personales(usuario_id)
+def datos_personales(usuario_id: str, request: Request):
+    """Derecho de acceso (Constitución art. 28): qué datos guardamos, para qué, con quién, cuánto tiempo,
+    cómo se protegen y **quién los consultó**. Cada consulta queda en la bitácora."""
+    r = servicio.datos_personales(usuario_id)
+    _auditar(request, usuario_id, "CONSULTA_DATOS_PERSONALES", "repositorio_datos_personales")
+    return r
+
+
+@v1.patch("/usuarios/{usuario_id}/datos-personales", response_model=E.DatosPersonalesOut, tags=["Privacidad"],
+          responses={404: {"model": E.Error}, 422: {"model": E.Error}})
+def rectificar_datos_personales(usuario_id: str, datos: E.RectificacionIn, request: Request):
+    """Derecho de rectificación (art. 28): nombre y email. Se vuelven a cifrar y queda el historial
+    (fecha y campo, sin el valor anterior). La cédula requiere un nuevo KYC."""
+    r = servicio.rectificar_datos(usuario_id, datos.nombre, datos.email)
+    _auditar(request, usuario_id, "RECTIFICACION_DATOS", "repositorio_datos_personales")
+    return r
+
+
+@v1.get("/usuarios/{usuario_id}/datos-personales/exportar", response_model=E.ExportacionOut,
+        tags=["Privacidad"], responses={404: {"model": E.Error}})
+def exportar_datos_personales(usuario_id: str, request: Request):
+    """Portabilidad: descarga en JSON todos tus datos y el detalle de tus aportes y rescates."""
+    r = servicio.exportar_datos(usuario_id)
+    _auditar(request, usuario_id, "EXPORTACION_DATOS_PERSONALES", "repositorio_datos_personales")
+    return JSONResponse(E.ExportacionOut(**r).model_dump(), headers={
+        "Content-Disposition": f'attachment; filename="invierteya_datos_{usuario_id}.json"'})
 
 
 @v1.delete("/usuarios/{usuario_id}/datos-personales", response_model=E.SupresionOut, tags=["Privacidad"],
@@ -214,6 +256,63 @@ def informe_agregado():
     """Capa Oro: saldo por perfil y fideicomiso de quienes consintieron; las celdas con < 10 personas
     se suprimen. Nunca se comparten ni venden datos individuales."""
     return servicio.informe_agregado()
+
+
+# ---------- Cumplimiento (RegTech · S4): la IA solo alerta; decide el oficial de cumplimiento
+@v1.get("/cumplimiento/alertas", response_model=list[E.AlertaOut], tags=["Cumplimiento"])
+def alertas(estado: str | None = Query(None, pattern="^(PENDIENTE|DESCARTADA|ESCALADA)$")):
+    """Cola de alertas AML (reglas de tipologías + Isolation Forest), de mayor a menor riesgo. El usuario
+    aparece con su seudónimo; nunca se le informa de la alerta (prohibición de revelación)."""
+    return servicio.alertas_aml(estado)
+
+
+@v1.patch("/cumplimiento/alertas/{alerta_id}", response_model=E.AlertaOut, tags=["Cumplimiento"],
+          responses={404: {"model": E.Error}, 422: {"model": E.Error}})
+def decidir_alerta(alerta_id: str, datos: E.DecisionAlertaIn, request: Request):
+    """Decisión HUMANA con motivo obligatorio: `DESCARTAR` o `ESCALAR`. Escalar genera el borrador del
+    reporte de actividad sospechosa para el banco fiduciario (sujeto obligado), que lo remite a la UNIF."""
+    r = servicio.decidir_alerta(alerta_id, datos.decision, datos.motivo)
+    _auditar(request, r["usuario_id"], f"DECISION_ALERTA_AML:{datos.decision}", "oficial_cumplimiento")
+    return r
+
+
+@v1.get("/cumplimiento/reportes/{reporte_id}", response_model=E.ReporteOut, tags=["Cumplimiento"],
+        responses={404: {"model": E.Error}})
+def reporte(reporte_id: str):
+    """Borrador del reporte de actividad sospechosa (sellado con SHA-256)."""
+    return servicio.reporte_sospechoso(reporte_id)
+
+
+@v1.get("/cumplimiento/metricas", response_model=E.MetricasAmlOut, tags=["Cumplimiento"])
+def metricas_aml():
+    """Métricas del modelo AML (datos sintéticos) y conteo de alertas por estado."""
+    return servicio.metricas_aml()
+
+
+@v1.post("/cumplimiento/kyc/{usuario_id}/decision", response_model=E.KycOut, tags=["Cumplimiento"],
+         responses={404: {"model": E.Error}, 422: {"model": E.Error}})
+def decidir_kyc(usuario_id: str, datos: E.DecisionKycIn, request: Request):
+    """El oficial de cumplimiento del banco decide un KYC en `REVISION_MANUAL` (PEP o biometría dudosa)."""
+    r = servicio.decidir_kyc(usuario_id, datos.decision, datos.motivo)
+    _auditar(request, usuario_id, f"DECISION_KYC:{datos.decision}", "oficial_cumplimiento_banco")
+    return r
+
+
+@v1.post("/operaciones/rescreening", response_model=E.RescreeningOut, tags=["Cumplimiento"])
+def rescreening(request: Request, demo_usuario_id: str | None = Query(
+        None, description="Solo demo: agrega la cédula de este usuario a la lista ONU sintética antes del cribado")):
+    """Re-cribado periódico contra las listas vigentes (lo ejecuta el job programado). Una coincidencia
+    nueva NO congela fondos: abre una alerta y pasa el KYC a revisión manual."""
+    r = servicio.rescreening(demo_usuario_id=demo_usuario_id)
+    _auditar(request, None, "RESCREENING_LISTAS", "listas_sanciones")
+    return r
+
+
+@v1.post("/demo/actividad-sospechosa", response_model=E.ActividadSospechosaOut, tags=["Cumplimiento"],
+         responses={404: {"model": E.Error}, 422: {"model": E.Error}})
+def actividad_sospechosa(usuario_id: str, tipologia: E.Tipologia = "FRACCIONAMIENTO"):
+    """Solo demo: genera operaciones SINTÉTICAS (no mueven dinero) que disparan la tipología pedida."""
+    return servicio.simular_actividad_sospechosa(usuario_id, tipologia)
 
 
 # ---------- Operaciones
@@ -314,6 +413,17 @@ def liquidacion(fecha: date):
     return servicio.pasarela.liquidacion(fecha)
 
 
+# ------------------------------------------------------------------ Público (sin token)
+publico = APIRouter(prefix="/v1")
+
+
+@publico.get("/privacidad/politica", response_model=E.PoliticaOut, tags=["Privacidad"])
+def politica_privacidad():
+    """Política de privacidad vigente (versionada). Se registra qué versión acepta cada usuario."""
+    return servicio.politica_privacidad()
+
+
+app.include_router(publico)
 app.include_router(v1)
 app.include_router(banco)
 app.include_router(psp)
