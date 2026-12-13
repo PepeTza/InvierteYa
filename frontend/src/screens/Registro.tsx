@@ -1,7 +1,7 @@
 import { motion } from 'motion/react'
 import { useState, type FormEvent } from 'react'
 import { useApp } from '../estado'
-import { api } from '../lib/api'
+import { api, fijarTokenUsuario } from '../lib/api'
 import { useLlamada } from '../lib/useLlamada'
 import { aparecer, Boton, Campo, Encabezado, MensajeError, Plantilla, Titulo } from '../components/ui'
 
@@ -16,7 +16,8 @@ export default function Registro() {
     e.preventDefault()
     const usuario = await ejecutar(() => api.registrar(nombre.trim(), email.trim()))
     if (usuario) {
-      actualizar({ usuario })
+      fijarTokenUsuario(usuario.token_acceso)       // token propio: solo da acceso a sus datos
+      actualizar({ usuario, kyc: undefined })
       ir('kyc')
     }
   }

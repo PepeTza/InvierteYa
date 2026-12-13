@@ -15,7 +15,8 @@ export function useLlamada() {
     try {
       return await fn()
     } catch (e) {
-      if (e instanceof ErrorApi && e.codigo === 'USUARIO_NO_EXISTE') {
+      // Datos en memoria: si el servidor se reinició, el usuario y su token ya no existen.
+      if (e instanceof ErrorApi && (e.codigo === 'USUARIO_NO_EXISTE' || e.codigo === 'TOKEN_INVALIDO')) {
         reiniciar('El servidor se reinició y los datos de la demo se borraron. Empecemos de nuevo.')
         return undefined
       }

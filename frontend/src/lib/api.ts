@@ -1,8 +1,19 @@
-// Cliente de la API S3 de InvierteYa (backend FastAPI) y de la pasarela SIMULADA.
-// Autenticación SIMULADA: Bearer demo-token (en producción sería OAuth2/JWT en el API Gateway).
+// Cliente de la API S4 de InvierteYa (backend FastAPI) y de la pasarela SIMULADA.
+// Autenticación SIMULADA (contrato S4 §2): el registro devuelve un token PROPIO del usuario (utk_…)
+// que solo da acceso a sus datos. Las vistas del operador (cumplimiento, cierre, demo) usan el token
+// de operador. En producción serían OAuth2/JWT validados en el API Gateway.
 // El front-end solo muestra lo que decide el backend: las reglas de negocio viven en app/core/.
 
-const TOKEN_DEMO = 'demo-token'
+const TOKEN_OPERADOR = 'operador-demo'
+const RUTAS_OPERADOR = ['/v1/operaciones', '/v1/cumplimiento', '/v1/demo', '/v1/fiduciario']
+let tokenUsuario: string | null = null
+
+/** Lo fija el estado de la app al registrarse o al recargar la página. */
+export function fijarTokenUsuario(token: string | null | undefined) { tokenUsuario = token ?? null }
+
+function tokenPara(ruta: string) {
+  return RUTAS_OPERADOR.some(r => ruta.startsWith(r)) ? TOKEN_OPERADOR : tokenUsuario
+}
 
 export type Perfil = 'CONSERVADOR' | 'MODERADO' | 'AGRESIVO'
 export type Etiqueta = 'RECOMENDADO' | 'COMPATIBLE' | 'POR_ENCIMA_DEL_PERFIL'
@@ -23,13 +34,35 @@ export interface Usuario {
   kyc_aprobado: boolean
   adhesion_firmada: boolean
   perfil: Perfil | null
+  token_acceso?: string | null
+}
+
+export type EstadoKyc = 'PENDIENTE' | 'APROBADO' | 'REVISION_MANUAL' | 'RECHAZADO'
+
+export interface Verificacion {
+  fuente: string
+  resultado: string
+  puntaje: number | null
 }
 
 export interface KycOut {
   usuario_id: string
-  kyc: string
+  kyc: EstadoKyc
+  kyc_aprobado: boolean
+  edad_kyc: number | null
+  nivel_riesgo_lcft: 'BAJO' | 'MEDIO' | 'ALTO' | null
+  verificado_contra: Verificacion[]
+  recomendado_por: string | null
+  decision_por: string | null
+  motivos: string[]
   compartido_con_fiduciario: boolean
-  edad_kyc: number
+  proximo_cribado: string | null
+}
+
+export interface KycIn {
+  cedula: string
+  fecha_nacimiento: string
+  selfie_token: string
 }
 
 export interface Fideicomiso {
@@ -234,6 +267,111 @@ export interface DatosPersonales {
   proteccion: Record<string, unknown>
   conservacion: string
   base_legal: string
+  kyc: { estado: string; verificado_contra: string[]; decision_por: string | null } | null
+  politica_privacidad: { version: string; aceptada_en: string } | null
+  retencion: { categoria: string; plazo: string; base_legal: string; al_suprimir: string }[]
+  historial_rectificaciones: { campo: string; cuando: string; [k: string]: unknown }[]
+  accesos: { quien: string; cuando: string; motivo: string }[]
+}
+
+export interface Politica {
+  version: string
+  vigente_desde: string
+  resumen: string[]
+}
+
+export interface Supresion {
+  usuario_id: string
+  estado: string
+  seudonimo: string
+  suprimido: string[]
+  conservado: string[]
+  motivo_conservacion: string
+}
+
+export type EstadoRescate = 'SOLICITADO' | 'VENTA_EJECUTADA' | 'LIQUIDADO'
+export type DestinoRescate = 'PAGO_MOVIL' | 'TRANSFERENCIA'
+
+export interface Rescate {
+  id: string
+  usuario_id: string
+  fideicomiso_id: string
+  nombre_fideicomiso: string
+  estado: EstadoRescate
+  unidades: string
+  valor_unidad: string
+  monto_bruto: string
+  comision_rescate_usd: string
+  monto_neto: string
+  destino_tipo: DestinoRescate
+  fecha_solicitud: string
+  fecha_liquidacion: string
+  dias_liquidacion: string
+  mensaje: string
+  leccion: Leccion | null
+  eventos: { estado: string; detalle: string }[]
+  duplicado: boolean
+}
+
+// ---------------------------------------------------------------- vista del oficial de cumplimiento
+export type Tipologia = 'FRACCIONAMIENTO' | 'VELOCIDAD' | 'PASS_THROUGH' | 'MULTIPLES_MEDIOS' | 'INCOHERENTE_PERFIL'
+
+export interface AlertaAml {
+  alerta_id: string
+  usuario_id: string
+  seudonimo: string
+  score: number
+  nivel: 'BAJO' | 'MEDIO' | 'ALTO'
+  score_reglas: number
+  score_modelo: number | null
+  tipologias: { codigo: string; descripcion: string }[]
+  explicacion: string[]
+  operaciones: string[]
+  estado: 'PENDIENTE' | 'DESCARTADA' | 'ESCALADA'
+  creada_en: string
+  actualizada_en: string | null
+  motor: string
+  accion_permitida: 'SOLO_ALERTAR'
+  decision: { decision: string; motivo: string; analista: string; [k: string]: unknown } | null
+  reporte_id: string | null
+}
+
+export interface ReporteSospechoso {
+  reporte_id: string
+  estado: string
+  destinatario: string
+  alerta_id: string
+  seudonimo: string
+  hechos: string[]
+  tipologias: string[]
+  operaciones: Record<string, unknown>[]
+  score: number
+  nivel: string
+  analista: string
+  motivo_analista: string
+  decidido_en: string
+  hash_reporte: string
+  aviso: string
+}
+
+export interface MetricasAml {
+  modelo: { version?: string; recall?: number; tasa_falsos_positivos?: number; auc?: number; [k: string]: unknown } | null
+  modelo_disponible: boolean
+  operaciones_evaluadas: number
+  alertas_por_estado: Record<string, number>
+  alertas_por_1000_operaciones: number
+  umbrales: Record<string, number>
+}
+
+export interface MonitoreoModelos {
+  fecha: string
+  modelos: {
+    modelo: string; psi_max: number | null; variable_psi_max: string | null; metrica: string | null
+    valor: number | null; base: number | null; estado: string; ventana_actual: string | null
+  }[]
+  umbrales: Record<string, unknown>
+  simulado: string | null
+  nota: string
 }
 
 export interface ExcepcionConciliacion {
@@ -252,9 +390,12 @@ export interface ResultadoCierre {
   conciliado: boolean
   niveles: NivelConciliacion[]
   excepciones: ExcepcionConciliacion[]
-  propuesta_ordenes: { portafolio: string; instrumento: string; monto_centavos: number }[]
+  propuesta_ordenes: { fideicomiso_id: string; instrumento: string; monto_centavos: number }[]
   batch: { aprobada: boolean; ordenes?: number; motivo?: string; nota: string }
   ya_cerrado: boolean
+  ordenes_venta?: { fideicomiso_id: string; instrumento: string; monto_centavos: number }[]
+  rescates_liquidados?: string[]
+  rescates_por_pagar_centavos?: number
 }
 
 export class ErrorApi extends Error {
@@ -274,7 +415,7 @@ async function llamar<T>(ruta: string, opciones: RequestInit = {}): Promise<T> {
       ...opciones,
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${TOKEN_DEMO}`,
+        ...(tokenPara(ruta) ? { Authorization: `Bearer ${tokenPara(ruta)}` } : {}),
         ...opciones.headers,
       },
     })
@@ -298,7 +439,7 @@ const post = <T>(ruta: string, cuerpo?: unknown, headers?: HeadersInit) =>
 
 export const api = {
   registrar: (nombre: string, email: string) => post<Usuario>('/v1/usuarios', { nombre, email }),
-  kyc: (id: string, edad?: number) => post<KycOut>(`/v1/usuarios/${id}/kyc`, edad ? { edad } : undefined),
+  kyc: (id: string, datos: KycIn) => post<KycOut>(`/v1/usuarios/${id}/kyc`, datos),
   catalogo: (usuarioId?: string, riesgoMax?: number) => {
     const parametros = new URLSearchParams()
     if (usuarioId) parametros.set('usuario_id', usuarioId)
@@ -333,9 +474,38 @@ export const api = {
       method: 'PUT', body: JSON.stringify(datos),
     }),
   datosPersonales: (id: string) => llamar<DatosPersonales>(`/v1/usuarios/${id}/datos-personales`),
-  suprimirDatos: (id: string) =>
-    llamar<{ usuario_id: string; estado: string; seudonimo: string; suprimido: string[]; conservado: string[]; motivo_conservacion: string }>(
-      `/v1/usuarios/${id}/datos-personales`, { method: 'DELETE' }),
+  rectificar: (id: string, cambios: { nombre?: string; email?: string }) =>
+    llamar<DatosPersonales>(`/v1/usuarios/${id}/datos-personales`, { method: 'PATCH', body: JSON.stringify(cambios) }),
+  exportar: (id: string) => llamar<Record<string, unknown>>(`/v1/usuarios/${id}/datos-personales/exportar`),
+  suprimirDatos: (id: string) => llamar<Supresion>(`/v1/usuarios/${id}/datos-personales`, { method: 'DELETE' }),
+  politica: () => llamar<Politica>('/v1/privacidad/politica'),
+  // Rescate de unidades (S4 · contrato §5): unidades O monto, nunca ambos.
+  rescatar: (usuarioId: string, fideicomisoId: string, cantidad: { unidades?: string; monto?: string },
+    destino: DestinoRescate, tokenDestino: string, clave: string) =>
+    post<Rescate>('/v1/rescates', {
+      usuario_id: usuarioId, fideicomiso_id: fideicomisoId, ...cantidad,
+      destino: { tipo: destino, token_destino: tokenDestino },
+    }, { 'Idempotency-Key': clave }),
+  rescates: (id: string) => llamar<Rescate[]>(`/v1/usuarios/${id}/rescates`),
+  // ---- operador (oficial de cumplimiento del banco fiduciario) ----
+  alertas: (estado?: AlertaAml['estado']) =>
+    llamar<AlertaAml[]>(`/v1/cumplimiento/alertas${estado ? `?estado=${estado}` : ''}`),
+  decidirAlerta: (alertaId: string, decision: 'DESCARTAR' | 'ESCALAR', motivo: string) =>
+    llamar<AlertaAml>(`/v1/cumplimiento/alertas/${alertaId}`, {
+      method: 'PATCH', body: JSON.stringify({ decision, motivo }),
+    }),
+  reporte: (reporteId: string) => llamar<ReporteSospechoso>(`/v1/cumplimiento/reportes/${reporteId}`),
+  metricasAml: () => llamar<MetricasAml>('/v1/cumplimiento/metricas'),
+  decidirKyc: (usuarioId: string, decision: 'APROBAR' | 'RECHAZAR', motivo: string) =>
+    post<KycOut>(`/v1/cumplimiento/kyc/${usuarioId}/decision`, { decision, motivo }),
+  rescreening: (demoUsuarioId?: string) =>
+    post<{ usuarios_revisados: number; nuevas_coincidencias: number; pasaron_a_revision: string[] }>(
+      `/v1/operaciones/rescreening${demoUsuarioId ? `?demo_usuario_id=${demoUsuarioId}` : ''}`),
+  actividadSospechosa: (usuarioId: string, tipologia: Tipologia) =>
+    post<{ alerta_id: string | null; operaciones_sinteticas: number; nota: string }>(
+      `/v1/demo/actividad-sospechosa?usuario_id=${usuarioId}&tipologia=${tipologia}`),
+  monitoreoModelos: (simularDrift?: string) =>
+    llamar<MonitoreoModelos>(`/v1/operaciones/monitoreo-modelos${simularDrift ? `?simular_drift=${simularDrift}` : ''}`),
   leccion: (paso: string, perfil: Perfil, conocimiento: number) =>
     llamar<Leccion | null>(`/v1/lecciones?paso=${paso}&perfil=${perfil}&conocimiento=${conocimiento}`),
   // reemplazar=true: cada clic define el PRÓXIMO pago (no se acumula una cola).

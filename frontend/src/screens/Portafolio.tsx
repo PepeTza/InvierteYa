@@ -8,9 +8,9 @@ import { useApp } from '../estado'
 import {
   api, type Aporte, type EstadoAporte, type Leccion, type Portafolio as TPortafolio, type RiesgoAbandono,
 } from '../lib/api'
-import { CONOCIMIENTO_POR_QUIZ, dinero, INSTRUMENTOS, PORTAFOLIOS, unidades } from '../lib/datos'
+import { dinero, INSTRUMENTOS, PORTAFOLIOS, unidades } from '../lib/datos'
 import { useLlamada } from '../lib/useLlamada'
-import { aparecer, Boton, Hoja, Isotipo, MensajeError, TarjetaTutor, cx } from '../components/ui'
+import { aparecer, Boton, Isotipo, MensajeError, TarjetaTutor, cx } from '../components/ui'
 
 const ESTADOS: Partial<Record<EstadoAporte, { texto: string; icono: LucideIcon; clase: string; fondo: string }>> = {
   ASIGNADO: { texto: 'Invertido', icono: CheckCircle2, clase: 'text-marca', fondo: 'bg-marca-suave' },
@@ -147,10 +147,7 @@ export default function Portafolio() {
   const { error, ejecutar } = useLlamada()
   const [datos, setDatos] = useState<TPortafolio | null>(null)
   const [leccion, setLeccion] = useState<Leccion | null>(null)
-  const [rescate, setRescate] = useState<Leccion | null | undefined>(undefined)
   const [riesgo, setRiesgo] = useState<RiesgoAbandono | null>(null)
-  const [verDatos, setVerDatos] = useState(false)
-  const [datosPersonales, setDatosPersonales] = useState<Record<string, unknown> | null>(null)
   const cargado = useRef(false)
   const perfil = estado.perfil?.perfil ?? 'MODERADO'
   const p = PORTAFOLIOS[perfil]
@@ -170,7 +167,6 @@ export default function Portafolio() {
     ejecutar(() => api.riesgoAbandono(id, estado.simularInactivo)).then(d => { if (d) setRiesgo(d) })
     ejecutar(() => api.datosPersonales(id)).then(d => {
       if (d) {
-        setDatosPersonales(d as unknown as Record<string, unknown>)
         actualizar({ consentimientos: {
           usuario_id: d.usuario_id, consentimientos: d.consentimientos,
           actualizado_en: '', historial: d.historial_consentimientos, nota: '',
@@ -193,11 +189,7 @@ export default function Portafolio() {
     if (c) actualizar({ consentimientos: c })
   }
 
-  async function abrirRescate() {
-    const aciertos = estado.respuestas.quiz_aciertos ?? 0
-    const l = await ejecutar(() => api.leccion('ANTES_RESCATE', perfil, CONOCIMIENTO_POR_QUIZ[aciertos] ?? 1))
-    setRescate(l ?? null)
-  }
+  const abrirRescate = () => ir('rescate')
 
   const chipPerfil = (
     <span className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold" style={{ background: p.suave, color: p.color }}>
@@ -218,8 +210,8 @@ export default function Portafolio() {
             onChange={() => void alternarConsentimiento(clave)} />
         </label>
       ))}
-      <button onClick={() => setVerDatos(true)} className="flex w-full items-center justify-center gap-1.5 rounded-2xl border border-borde p-3 text-xs font-bold transition hover:border-marca hover:text-marca">
-        <Database className="size-4" /> Ver mis datos (habeas data · art. 28)
+      <button onClick={() => ir('privacidad')} className="flex w-full items-center justify-center gap-1.5 rounded-2xl border border-borde p-3 text-xs font-bold transition hover:border-marca hover:text-marca">
+        <Database className="size-4" /> Centro de privacidad (habeas data · art. 28)
       </button>
       <button onClick={() => ir('tanda2')} className="flex w-full items-center justify-center gap-1.5 rounded-2xl bg-lima-suave p-3 text-xs font-bold text-marca-fuerte transition hover:bg-lima">
         <BrainCircuit className="size-4" /> Afinar mi perfil (parte 2)
@@ -399,40 +391,6 @@ export default function Portafolio() {
         </div>
       </div>
 
-      <Hoja abierta={rescate !== undefined} onCerrar={() => setRescate(undefined)} titulo="Retirar dinero">
-        <div className="space-y-4">
-          <TarjetaTutor leccion={rescate} />
-          <p className="rounded-2xl bg-fondo p-4 text-sm text-suave">El rescate de unidades llega en la próxima versión (MVP · Sesión 3).</p>
-          <Boton variante="secundario" onClick={() => setRescate(undefined)}>Entendido</Boton>
-        </div>
-      </Hoja>
-
-      <Hoja abierta={verDatos} onCerrar={() => setVerDatos(false)} titulo="Mis datos personales">
-        <div className="space-y-3 text-sm">
-          <p className="text-suave">Derecho de acceso (Constitución, art. 28): esto es lo que guardamos y para qué.</p>
-          <div className="space-y-2 rounded-2xl bg-fondo p-4 text-xs">
-            {datosPersonales && Object.entries({
-              'Datos de identificación': datosPersonales.datos_identificacion,
-              'Perfil': datosPersonales.perfil,
-              'Adhesiones': datosPersonales.adhesiones,
-              'Aportes': datosPersonales.aportes,
-              'Finalidades': datosPersonales.finalidades,
-              'Destinatarios': datosPersonales.destinatarios,
-              'Protección': datosPersonales.proteccion,
-              'Conservación': datosPersonales.conservacion,
-            }).map(([k, v]) => (
-              <p key={k} className="flex justify-between gap-3">
-                <span className="font-semibold text-suave">{k}</span>
-                <span className="max-w-[60%] text-right break-words">{JSON.stringify(v)}</span>
-              </p>
-            ))}
-          </div>
-          <p className="text-[11px] leading-relaxed text-suave">
-            Supresión disponible: anonimizamos perfilamiento y uso, conservando solo el registro contable exigido por LC/FT.
-          </p>
-          <Boton variante="secundario" onClick={() => setVerDatos(false)}>Cerrar</Boton>
-        </div>
-      </Hoja>
     </div>
   )
 }

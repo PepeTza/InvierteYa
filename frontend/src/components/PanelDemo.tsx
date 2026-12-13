@@ -1,13 +1,29 @@
 import { AnimatePresence, motion } from 'motion/react'
 import {
   BookOpen, BrainCircuit, CalendarCheck, Check, ChevronDown, ExternalLink, FileSignature, FlaskConical,
-  GitCompareArrows, Monitor, RotateCcw, Smartphone, Sparkles, Wallet, X, Zap,
+  GitCompareArrows, Landmark, Monitor, RotateCcw, ShieldAlert, Smartphone, Sparkles, Wallet, X, Zap,
 } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useApp } from '../estado'
-import { api, type ResultadoCierre } from '../lib/api'
+import { api, type ResultadoCierre, type Tipologia } from '../lib/api'
+import Cumplimiento from './Cumplimiento'
 import { dinero, ESCENARIOS, PREGUNTAS_TANDA1, RESPUESTAS_MARIA_S3 } from '../lib/datos'
 import { cx } from './ui'
+
+// Identidades SINTÉTICAS para mostrar cada desenlace del KYC (contrato S4 §4).
+const ESCENARIOS_KYC = [
+  { etiqueta: 'Aprobado', cedula: 'V-12345678', selfie: 'sel_demo_ok', ayuda: 'Todo coincide' },
+  { etiqueta: 'PEP → revisión', cedula: 'V-00000002', selfie: 'sel_demo_ok', ayuda: 'Debida diligencia reforzada' },
+  { etiqueta: 'Selfie dudosa', cedula: 'V-12345679', selfie: 'sel_demo_dudosa', ayuda: 'Biometría 72%' },
+  { etiqueta: 'Lista ONU → rechazo', cedula: 'V-00000001', selfie: 'sel_demo_ok', ayuda: 'Coincidencia en sanciones' },
+]
+const TIPOLOGIAS: { id: Tipologia; texto: string }[] = [
+  { id: 'FRACCIONAMIENTO', texto: 'Fraccionamiento bajo el umbral' },
+  { id: 'PASS_THROUGH', texto: 'Aporta y retira enseguida' },
+  { id: 'VELOCIDAD', texto: 'Muchas operaciones en 24 h' },
+  { id: 'MULTIPLES_MEDIOS', texto: 'Varias tarjetas' },
+  { id: 'INCOHERENTE_PERFIL', texto: 'Monto incoherente con su ahorro' },
+]
 
 const NIVELES = ['Pagos vs. liquidación de la pasarela', 'Aportes vs. abono al fideicomiso', 'Unidades vs. custodia (CVV)']
 
@@ -72,6 +88,25 @@ export default function PanelDemo({ onCerrar, vista, onVista }: {
   const [descuadre, setDescuadre] = useState(false)
   const [ocupado, setOcupado] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [consola, setConsola] = useState(false)
+  const [tipologia, setTipologia] = useState<Tipologia>('FRACCIONAMIENTO')
+  const [nota, setNota] = useState<string | null>(null)
+
+  async function sospechosa() {
+    try {
+      setError(null)
+      const r = await api.actividadSospechosa(estado.usuario!.usuario_id, tipologia)
+      setNota(r.alerta_id ? `Alerta ${r.alerta_id} creada. El usuario no ve nada (prohibición de revelación).` : r.nota)
+    } catch (e) { setError((e as Error).message) }
+  }
+
+  async function recribar() {
+    try {
+      setError(null)
+      const r = await api.rescreening(estado.usuario?.usuario_id)
+      setNota(`Re-cribado: ${r.usuarios_revisados} revisados · ${r.nuevas_coincidencias} coincidencia(s) nueva(s) → en revisión.`)
+    } catch (e) { setError((e as Error).message) }
+  }
 
   async function forzar(id: string, pasos: readonly string[]) {
     try {
@@ -173,7 +208,45 @@ export default function PanelDemo({ onCerrar, vista, onVista }: {
           </p>
         </Seccion>
 
-        <Seccion titulo="Atajos del guion S3" icono={<Sparkles className="size-4" />}>
+        <Seccion titulo="Cumplimiento · Sesión 4" icono={<ShieldAlert className="size-4" />}>
+          <div className="space-y-3">
+            <div>
+              <p className="mb-1.5 text-xs font-semibold text-suave">Identidad del próximo KYC</p>
+              <div className="grid grid-cols-2 gap-2">
+                {ESCENARIOS_KYC.map(k => (
+                  <button key={k.cedula + k.selfie} title={k.ayuda} aria-pressed={estado.kycDemo?.cedula === k.cedula}
+                    onClick={() => actualizar({ kycDemo: { cedula: k.cedula, selfie: k.selfie, etiqueta: k.etiqueta } })}
+                    className={cx('rounded-xl border px-2.5 py-2 text-left text-xs font-semibold transition',
+                      (estado.kycDemo?.cedula ?? 'V-12345678') === k.cedula && (estado.kycDemo?.selfie ?? 'sel_demo_ok') === k.selfie
+                        ? 'border-marca bg-marca-suave' : 'border-borde hover:border-marca')}>
+                    {k.etiqueta}<span className="block font-mono text-[10px] font-normal text-suave">{k.cedula}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <select value={tipologia} onChange={e => setTipologia(e.target.value as Tipologia)}
+                className="min-w-0 flex-1 rounded-xl border border-borde bg-superficie px-2 text-xs">
+                {TIPOLOGIAS.map(t => <option key={t.id} value={t.id}>{t.texto}</option>)}
+              </select>
+              <button disabled={estado.kyc?.kyc !== 'APROBADO'} onClick={() => void sospechosa()}
+                className="rounded-xl border border-borde px-3 py-2 text-xs font-semibold transition enabled:hover:border-error enabled:hover:bg-error-suave disabled:opacity-50">
+                Simular actividad
+              </button>
+            </div>
+            <button disabled={estado.kyc?.kyc !== 'APROBADO'} onClick={() => void recribar()}
+              className="flex w-full items-center gap-2 rounded-xl border border-borde px-3 py-2.5 text-left text-xs font-semibold transition enabled:hover:border-marca enabled:hover:bg-marca-suave disabled:opacity-50">
+              <RotateCcw className="size-4 text-marca" /> Re-cribado mensual (el usuario aparece en la lista ONU)
+            </button>
+            <button onClick={() => setConsola(true)}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-tinta py-2.5 text-xs font-bold text-white transition hover:bg-tinta/85">
+              <Landmark className="size-4 text-lima" /> Abrir consola del oficial de cumplimiento
+            </button>
+            {nota && <p className="rounded-lg bg-fondo px-2.5 py-2 text-[11px] text-suave">{nota}</p>}
+          </div>
+        </Seccion>
+
+        <Seccion titulo="Atajos del guion" icono={<Sparkles className="size-4" />} abierta={false}>
           <div className="space-y-2">
             <button disabled={!enCuestionario}
               onClick={() => actualizar({ respuestas: RESPUESTAS_MARIA_S3, preguntaActual: PREGUNTAS_TANDA1.length })}
@@ -254,11 +327,23 @@ export default function PanelDemo({ onCerrar, vista, onVista }: {
                     <p className="mb-1 font-bold">Órdenes por lote (InvierteYa propone · fiduciario aprueba)</p>
                     {cierre.propuesta_ordenes.map((o, i) => (
                       <p key={i} className="flex justify-between text-suave">
-                        <span>{o.portafolio.toLowerCase()} · {o.instrumento.replace('_', ' ')}</span>
+                        <span>{o.fideicomiso_id} · {o.instrumento.replace('_', ' ')}</span>
                         <span className="cifra font-semibold text-tinta">{dinero(o.monto_centavos / 100)}</span>
                       </p>
                     ))}
                     <p className="mt-1 text-suave">{cierre.batch.aprobada ? '✓ Aprobado' : '✗ Rechazado'} · {cierre.batch.nota}</p>
+                  </div>
+                )}
+                {(cierre.ordenes_venta?.length ?? 0) > 0 && (
+                  <div className="rounded-xl bg-fondo p-3 text-xs">
+                    <p className="mb-1 font-bold">Órdenes de venta por rescates</p>
+                    {cierre.ordenes_venta!.map((o, i) => (
+                      <p key={i} className="flex justify-between text-suave">
+                        <span>{o.fideicomiso_id} · {o.instrumento.replace('_', ' ')}</span>
+                        <span className="cifra font-semibold text-tinta">{dinero(-o.monto_centavos / 100)}</span>
+                      </p>
+                    ))}
+                    <p className="mt-1 text-suave">Por pagar a usuarios: {dinero((cierre.rescates_por_pagar_centavos ?? 0) / 100)}</p>
                   </div>
                 )}
               </motion.div>
@@ -267,6 +352,7 @@ export default function PanelDemo({ onCerrar, vista, onVista }: {
           <p className="mt-2 text-[11px] text-suave">El cierre de cada fecha corre una sola vez.</p>
         </Seccion>
       </div>
+      <AnimatePresence>{consola && <Cumplimiento onCerrar={() => setConsola(false)} />}</AnimatePresence>
     </div>
   )
 }
