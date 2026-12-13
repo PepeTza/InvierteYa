@@ -1,0 +1,29 @@
+# Dependabot · Sesión 4 (retroalimentación S3-1): revisa cada semana si hay versiones nuevas o con
+# vulnerabilidades conocidas, aunque nadie toque el código. Cada propuesta llega como PR y pasa por
+# el pipeline completo (pruebas, SAST, SCA, secretos, DAST) antes de integrarse.
+version: 2
+updates:
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    ignore:
+      # Los modelos ia/*.joblib se entrenaron con scikit-learn 1.9.x y no cargan en 1.10:
+      # subir de versión exige reentrenar y volver a medir (docs/ia/GOBERNANZA_IA.md §6).
+      - dependency-name: "scikit-learn"
+        versions: [">=1.10"]
+
+  - package-ecosystem: "npm"
+    directory: "/frontend"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
