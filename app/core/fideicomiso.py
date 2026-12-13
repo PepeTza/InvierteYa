@@ -45,6 +45,8 @@ class FideicomisoSimulado:
         self.abonos: dict[str, int] = {}                             # fecha -> abono (centavos)
         self.abonos_por_fideicomiso: dict[str, dict[str, int]] = {}  # fecha -> {fid: centavos}
         self.ordenes_ejecutadas: list[dict] = []
+        self.por_pagar = {f: 0 for f in IDS}                         # rescates vendidos aún no pagados (S4)
+        self.pagos_rescates: list[dict] = []
 
     # --- banco fiduciario: recibe el abono T+1 (adquirente + cobertura de InvierteYa) ---
     def recibir_abono(self, fecha: str, abono_centavos: int, aportes_por_fideicomiso: dict[str, int]):
@@ -93,4 +95,36 @@ class FideicomisoSimulado:
 
     # --- estado de posiciones valorizado (insumo del nivel 3) ---
     def estado_posiciones(self) -> dict[str, int]:
-        return {f: sum(self.posiciones[f].values()) + self.efectivo[f] for f in IDS}
+        """Custodia + efectivo, neto de lo que ya se debe a usuarios por rescates (S4)."""
+        return {f: sum(self.posiciones[f].values()) + self.efectivo[f] - self.por_pagar[f] for f in IDS}
+
+    # --- rescates (S4): orden de venta y pago al usuario ---
+    def vender(self, fideicomiso_id: str, monto_centavos: int) -> list[dict]:
+        """Orden de venta por el monto rescatado: usa primero el efectivo y luego vende instrumentos en
+        proporción a la posición. El dinero queda reservado ("por pagar") hasta la liquidación."""
+        fid = _resolver(fideicomiso_id)
+        ordenes, pendiente = [], max(0, monto_centavos - self.efectivo[fid])
+        total_pos = sum(self.posiciones[fid].values())
+        if pendiente > total_pos:
+            raise ValueError(f"Custodia insuficiente en {fid} para vender {pendiente} centavos")
+        restante = pendiente
+        instrumentos = [i for i, v in self.posiciones[fid].items() if v > 0]
+        for k, instrumento in enumerate(instrumentos):
+            venta = restante if k == len(instrumentos) - 1 else                 min(restante, pendiente * self.posiciones[fid][instrumento] // total_pos)
+            if venta <= 0:
+                continue
+            self.posiciones[fid][instrumento] -= venta
+            self.efectivo[fid] += venta
+            restante -= venta
+            orden = {"fideicomiso_id": fid, "instrumento": instrumento, "monto_centavos": -venta, "tipo": "VENTA"}
+            ordenes.append(orden)
+            self.ordenes_ejecutadas.append(orden)
+        self.por_pagar[fid] += monto_centavos
+        return ordenes
+
+    def pagar(self, fideicomiso_id: str, monto_centavos: int, referencia: str, fecha: str):
+        fid = _resolver(fideicomiso_id)
+        self.efectivo[fid] -= monto_centavos
+        self.por_pagar[fid] -= monto_centavos
+        self.pagos_rescates.append({"fideicomiso_id": fid, "monto_centavos": monto_centavos,
+                                    "rescate_id": referencia, "fecha": fecha})

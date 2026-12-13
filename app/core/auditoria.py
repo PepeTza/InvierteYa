@@ -74,6 +74,13 @@ _RUTAS_SENSIBLES: tuple[tuple[str, re.Pattern[str], str, str, str], ...] = (
         "usuario_app",
         "asesor_humano",
     ),
+    (   # S4: rescate de unidades (salida de dinero)
+        "POST",
+        re.compile(r"^/v1/rescates/?$"),
+        "RESCATE",
+        "usuario_app",
+        "fideicomiso_bancario",
+    ),
     (
         "DELETE",
         re.compile(r"^/v1/usuarios/(?P<usuario_id>[^/]+)/datos-personales/?$"),

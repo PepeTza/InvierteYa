@@ -352,15 +352,15 @@ def test_rt24_api_habeas_data_y_politica_publica():
     est, _, pol = llamar("GET", "/v1/privacidad/politica", con_token=False)
     assert est == 200 and pol["version"] == "2026.12-S4"
     _, _, u = llamar("POST", "/v1/usuarios", {"nombre": "Luisa (sintética)", "email": "luisa@example.com"})
-    uid = u["usuario_id"]
-    llamar("POST", f"/v1/usuarios/{uid}/kyc", {"edad": 28})
-    est, _, d = llamar("PATCH", f"/v1/usuarios/{uid}/datos-personales", {"email": "no-es-un-email"})
+    uid, yo = u["usuario_id"], {"Authorization": f"Bearer {u['token_acceso']}"}   # token del titular (S4)
+    llamar("POST", f"/v1/usuarios/{uid}/kyc", {"edad": 28}, extra=yo)
+    est, _, d = llamar("PATCH", f"/v1/usuarios/{uid}/datos-personales", {"email": "no-es-un-email"}, extra=yo)
     assert est == 422
-    est, _, d = llamar("PATCH", f"/v1/usuarios/{uid}/datos-personales", {"email": "luisa.p@example.com"})
+    est, _, d = llamar("PATCH", f"/v1/usuarios/{uid}/datos-personales", {"email": "luisa.p@example.com"}, extra=yo)
     assert est == 200 and d["datos_identificacion"]["email"] == "luisa.p@example.com"
-    est, h, x = llamar("GET", f"/v1/usuarios/{uid}/datos-personales/exportar")
+    est, h, x = llamar("GET", f"/v1/usuarios/{uid}/datos-personales/exportar", extra=yo)
     assert est == 200 and "attachment" in h["content-disposition"] and x["titular"]["usuario_id"] == uid
-    est, _, d = llamar("GET", f"/v1/usuarios/{uid}/datos-personales")
+    est, _, d = llamar("GET", f"/v1/usuarios/{uid}/datos-personales", extra=yo)
     assert est == 200 and len(d["accesos"]) == 3 and d["kyc"]["estado"] == "APROBADO"
     _, _, aud = llamar("GET", f"/v1/operaciones/auditoria?usuario_id={uid}")
     ops = [r["operacion"] for r in aud["registros"]]

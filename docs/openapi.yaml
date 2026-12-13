@@ -11,27 +11,15 @@ info:
     fiduciario, casa de bolsa, CVV y KMS. Solo datos sintéticos.'
   version: 0.3.0
 paths:
-  /v1/privacidad/politica:
-    get:
-      tags:
-      - Privacidad
-      summary: Politica Privacidad
-      description: Política de privacidad vigente (versionada). Se registra qué versión
-        acepta cada usuario.
-      operationId: politica_privacidad_v1_privacidad_politica_get
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/PoliticaOut'
   /v1/usuarios:
     post:
       tags:
       - Usuarios
       summary: Registrar
-      description: Registro (datos sintéticos). El email se guarda cifrado con AES-256-GCM.
+      description: 'Registro (datos sintéticos). El email se guarda cifrado con AES-256-GCM.
+        Devuelve el
+
+        **token de acceso del usuario** una sola vez (solo se guarda su hash).'
       operationId: registrar_v1_usuarios_post
       requestBody:
         content:
@@ -52,8 +40,21 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
-      security:
-      - HTTPBearer: []
+  /v1/privacidad/politica:
+    get:
+      tags:
+      - Privacidad
+      summary: Politica Privacidad
+      description: Política de privacidad vigente (versionada). Se registra qué versión
+        acepta cada usuario.
+      operationId: politica_privacidad_v1_privacidad_politica_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PoliticaOut'
   /v1/usuarios/{usuario_id}/kyc:
     post:
       tags:
@@ -485,6 +486,105 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /v1/rescates:
+    post:
+      tags:
+      - Aportes
+      summary: Crear Rescate
+      description: 'Rescate de unidades (retiro): por `unidades` **o** por `monto`,
+        de un fideicomiso. Se valora con el
+
+        valor de la unidad del día y se paga T+n hábiles (`rescate_dias` del catálogo)
+        por Pago Móvil o
+
+        transferencia. Es distinto del reverso. Sin comisión en el MVP.'
+      operationId: crear_rescate_v1_rescates_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          description: Evita rescatar dos veces si se reintenta
+          title: Idempotency-Key
+        description: Evita rescatar dos veces si se reintenta
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RescateIn'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RescateOut'
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Unprocessable Content
+  /v1/usuarios/{usuario_id}/rescates:
+    get:
+      tags:
+      - Aportes
+      summary: Rescates
+      description: Rescates del usuario, del más reciente al más antiguo.
+      operationId: rescates_v1_usuarios__usuario_id__rescates_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: usuario_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Usuario Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RescateOut'
+                title: Response Rescates V1 Usuarios  Usuario Id  Rescates Get
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Not Found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /v1/usuarios/{usuario_id}/portafolio:
     get:
       tags:
@@ -644,7 +744,10 @@ paths:
       description: 'Derecho de acceso (Constitución art. 28): qué datos guardamos,
         para qué, con quién, cuánto tiempo,
 
-        cómo se protegen y **quién los consultó**. Cada consulta queda en la bitácora.'
+        cómo se protegen y **quién los consultó**. Cada consulta queda en la bitácora.
+        Si consulta un
+
+        operador, email y cédula salen enmascarados y queda registrado como `ACCESO_OPERADOR_DATOS`.'
       operationId: datos_personales_v1_usuarios__usuario_id__datos_personales_get
       security:
       - HTTPBearer: []
@@ -2367,6 +2470,25 @@ components:
       - decision
       - motivo
       title: DecisionKycIn
+    DestinoRescate:
+      properties:
+        tipo:
+          type: string
+          enum:
+          - PAGO_MOVIL
+          - TRANSFERENCIA
+          title: Tipo
+        token_destino:
+          type: string
+          maxLength: 120
+          minLength: 4
+          title: Token Destino
+          description: Cuenta o teléfono TOKENIZADO por la pasarela (nunca en claro)
+      type: object
+      required:
+      - tipo
+      - token_destino
+      title: DestinoRescate
     DevolucionIn:
       properties:
         authorization_id:
@@ -3209,6 +3331,128 @@ components:
       - hash_reporte
       - aviso
       title: ReporteOut
+    RescateIn:
+      properties:
+        usuario_id:
+          type: string
+          title: Usuario Id
+        fideicomiso_id:
+          type: string
+          title: Fideicomiso Id
+          examples:
+          - rf_usd
+        unidades:
+          anyOf:
+          - type: string
+            pattern: ^\d+(\.\d{1,4})?$
+          - type: 'null'
+          title: Unidades
+          examples:
+          - '10.0000'
+        monto:
+          anyOf:
+          - type: string
+            pattern: ^\d+(\.\d{1,2})?$
+          - type: 'null'
+          title: Monto
+          description: USD; se envía unidades O monto, nunca ambos
+          examples:
+          - null
+        destino:
+          $ref: '#/components/schemas/DestinoRescate'
+      type: object
+      required:
+      - usuario_id
+      - fideicomiso_id
+      - destino
+      title: RescateIn
+    RescateOut:
+      properties:
+        id:
+          type: string
+          title: Id
+        usuario_id:
+          type: string
+          title: Usuario Id
+        fideicomiso_id:
+          type: string
+          title: Fideicomiso Id
+        nombre_fideicomiso:
+          type: string
+          title: Nombre Fideicomiso
+        estado:
+          type: string
+          enum:
+          - SOLICITADO
+          - VENTA_EJECUTADA
+          - LIQUIDADO
+          title: Estado
+        unidades:
+          type: string
+          title: Unidades
+        valor_unidad:
+          type: string
+          title: Valor Unidad
+        monto_bruto:
+          type: string
+          title: Monto Bruto
+        comision_rescate_usd:
+          type: string
+          title: Comision Rescate Usd
+        monto_neto:
+          type: string
+          title: Monto Neto
+        destino_tipo:
+          type: string
+          title: Destino Tipo
+        fecha_solicitud:
+          type: string
+          title: Fecha Solicitud
+        fecha_liquidacion:
+          type: string
+          title: Fecha Liquidacion
+        dias_liquidacion:
+          type: string
+          title: Dias Liquidacion
+        mensaje:
+          type: string
+          title: Mensaje
+        leccion:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Leccion
+        eventos:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Eventos
+        duplicado:
+          type: boolean
+          title: Duplicado
+          default: false
+      type: object
+      required:
+      - id
+      - usuario_id
+      - fideicomiso_id
+      - nombre_fideicomiso
+      - estado
+      - unidades
+      - valor_unidad
+      - monto_bruto
+      - comision_rescate_usd
+      - monto_neto
+      - destino_tipo
+      - fecha_solicitud
+      - fecha_liquidacion
+      - dias_liquidacion
+      - mensaje
+      - leccion
+      - eventos
+      title: RescateOut
     RescreeningOut:
       properties:
         usuarios_revisados:
@@ -3544,6 +3788,17 @@ components:
           - type: string
           - type: 'null'
           title: Perfil
+        token_acceso:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Token Acceso
+          description: 'Solo en el registro: se muestra una vez (S4)'
+        aviso_token:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Aviso Token
       type: object
       required:
       - usuario_id
