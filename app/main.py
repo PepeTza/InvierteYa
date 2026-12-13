@@ -24,14 +24,15 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from app.api import esquemas as E
 from app.core import catalogo as cat
 from app.core import tutor
+from app.core import salud
 from app.core.auditoria import _extraer_ip_cliente, configurar_seguridad
 from app.core.autenticacion import ErrorAcceso, Identidad, exigir_operador, exigir_titular
 from app.core.perfil import Cuestionario
 from app.core.servicio import ErrorNegocio, InvierteYa
 
 app = FastAPI(
-    title="InvierteYa API (MVP · Sesión 3)",
-    version="0.3.0",
+    title="InvierteYa API (MVP · Sesión 4)",
+    version="0.4.0",
     description=(
         "Inversión fraccionada desde $5 a través de un **catálogo de 5 fideicomisos** administrados por "
         "un banco, con perfil de riesgo explicable (cuestionario en 2 tandas), aporte repartido, IA "
@@ -381,6 +382,16 @@ def cierre(fecha: date | None = None, inyectar_descuadre: bool = False):
     return servicio.cerrar_dia(fecha or date.today(), inyectar_descuadre)
 
 
+@v1.get("/operaciones/monitoreo-modelos", dependencies=OPERADOR, response_model=E.MonitoreoModelosOut,
+        tags=["Operaciones"])
+def monitoreo_modelos(simular_drift: E.ModeloIA | None = Query(
+        None, description="Demo: desplaza una variable de ese modelo para ver la ALERTA_DRIFT")):
+    """Drift de datos (PSI por variable) y desempeño vs línea base de los 4 modelos (contrato S4 §8.2).
+    Lo corre a diario el job programado. Una alerta abre revisión humana: **no se reentrena solo**."""
+    from ia.monitoreo_modelos import monitorear
+    return monitorear(simular_drift)
+
+
 @v1.post("/operaciones/kms/rotar", dependencies=OPERADOR, response_model=E.RotacionLlavesOut, tags=["Operaciones"])
 def rotar_llaves():
     """KMS SIMULADO: rota la llave maestra y re-envuelve las llaves de datos (los datos no se re-cifran)."""
@@ -470,6 +481,20 @@ def liquidacion(fecha: date):
     return servicio.pasarela.liquidacion(fecha)
 
 
+# ------------------------------------------------------------------ Salud (sin token · S4 §8.1)
+@app.get("/salud", response_model=E.SaludOut, tags=["Salud"])
+def salud_vivo():
+    """*Liveness*: el proceso responde (si falla, el orquestador reinicia el contenedor)."""
+    return salud.vivo()
+
+
+@app.get("/salud/listo", response_model=E.ListoOut, tags=["Salud"], responses={503: {"model": E.ListoOut}})
+def salud_listo():
+    """*Readiness*: catálogo, KMS, bitácora íntegra y modelos (sin modelos = degradado a reglas, sigue listo)."""
+    ok, cuerpo = salud.listo(servicio, bitacora)
+    return cuerpo if ok else JSONResponse(status_code=503, content=cuerpo)
+
+
 # ------------------------------------------------------------------ Público (sin token)
 @publico.get("/privacidad/politica", response_model=E.PoliticaOut, tags=["Privacidad"])
 def politica_privacidad():
@@ -494,5 +519,5 @@ if FRONTEND.is_dir():
 def inicio():
     if FRONTEND.is_dir():
         return RedirectResponse("/app/")
-    return {"servicio": "InvierteYa API (MVP · Sesión 3)", "docs": "/docs", "openapi": "/openapi.json",
+    return {"servicio": "InvierteYa API (MVP · Sesión 4)", "docs": "/docs", "openapi": "/openapi.json",
             "app": "Compila el front-end: cd frontend && npm install && npm run build"}

@@ -89,7 +89,7 @@ Ningún modelo usa **nombre, cédula, sexo, ubicación, nacionalidad ni el PAN**
 
 ---
 
-## 5. Monitoreo de los modelos *(sección del Track 4 · Daniel)*
+## 5. Monitoreo de los modelos *(Track 4)*
 
 Contrato S4 §8.2. `ia/monitoreo_modelos.py` lo ejecuta a diario el job programado (Track 2) y lo expone en `GET /v1/operaciones/monitoreo-modelos`.
 
@@ -100,7 +100,34 @@ Contrato S4 §8.2. `ia/monitoreo_modelos.py` lo ejecuta a diario el job programa
 | AML: carga operativa | Alertas por 1.000 operaciones y % descartadas por el oficial | > 2 veces la línea base | Recalibrar umbrales (con aprobación de cumplimiento) |
 | AML: retroalimentación | Alertas escaladas vs descartadas | Tendencia mensual | Insumo para ajustar reglas |
 
-*Daniel completa esta sección con los resultados reales del monitoreo.*
+### 5.1 Cómo se mide (ventanas)
+
+| Modelo | Referencia | Ventana actual | Variables con PSI | Métrica vs línea base |
+|---|---|---|---|---|
+| Perfil | 70% más antiguo de `dataset_sintetico.csv` | 30% más reciente (1.500 cuestionarios) | edad, ingreso, % invertible, horizonte, ahorro, dependientes, conocimiento | F1 macro (base 0,9076, validación cruzada) |
+| Abandono | Mes anterior (ventana móvil) | Último mes con etiqueta (mes 10, 5.000 usuarios) | aportes 90d, días sin aportar, % rechazos, sesiones, lecciones, monto promedio | AUC (base 0,8655, mes 7) |
+| Flujos | 305 días de entrenamiento | Últimos 60 días | Variación diaria de aportes y rescates | MAPE (base 6,23%) |
+| AML | Días 0–79 (operaciones normales) | Días 80–120 | Monto, edad, rango de ahorro, hora, es rescate | Recall (base 0,973) |
+
+Decisiones de diseño, con su razón:
+- **Abandono usa el mes anterior como referencia** y excluye `meses_activo`: las variables acumuladas (antigüedad, lecciones vistas) crecen con el tiempo por construcción y contra todo el histórico daban "drift" falso (PSI 7,1 en `meses_activo`). Esto se detectó en la primera ejecución y se corrigió antes de integrar.
+- **Flujos usa la variación diaria**, no el monto: la serie tiene tendencia y estacionalidad (quincenas), y el monto siempre "derivaría" sin que el modelo empeore.
+- **Si un modelo no carga**, su estado es `ERROR` o `SIN_MODELO` y los demás se siguen monitoreando. La API opera con reglas de respaldo.
+
+### 5.2 Resultados (ejecución del 13-dic-2026)
+
+| Modelo | PSI máximo (variable) | Métrica actual | Línea base | Estado |
+|---|---|---|---|---|
+| Perfil | 0,009 (edad) | F1 macro 0,897 | 0,908 | OK |
+| Abandono | 0,021 (lecciones vistas) | AUC 0,886 | 0,866 | OK |
+| Flujos | 0,133 (variación de rescates) | MAPE 6,23% | 6,23% | OK (cambio moderado, en observación) |
+| AML | 0,003 (edad) | Recall 0,973 | 0,973 | OK |
+
+**Prueba de que el control detecta:** `GET /v1/operaciones/monitoreo-modelos?simular_drift=<modelo>` desplaza una variable de ese modelo. Cada uno pasa a `ALERTA_DRIFT` y los demás quedan en OK (prueba MO-03). La caída de desempeño se prueba en MO-04.
+
+**Limitación honesta:** en flujos y AML la métrica "actual" es la del período de prueba temporal guardado en `metricas_*.json`, porque no hay producción real con etiquetas nuevas. En producción, las etiquetas llegan con retraso (abandono a 60 días; AML cuando el oficial decide), así que el PSI es la señal temprana y la métrica, la confirmación.
+
+**Frecuencia:** a diario, dentro del job `seguridad-programada.yml` (control C5). Si hay alerta, el job falla y abre un *issue*. **Nunca se reentrena en automático.**
 
 ---
 

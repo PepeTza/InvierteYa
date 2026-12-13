@@ -597,3 +597,39 @@ class RespuestaPasarela(BaseModel):
 
 
 AdhesionOut.model_rebuild()
+
+
+# ---------------------------------------------------------------- operación y monitoreo (S4 · contrato §8)
+ModeloIA = Literal["perfil", "abandono", "flujos", "aml"]
+
+
+class SaludOut(BaseModel):
+    estado: str
+    version: str
+
+
+class ListoOut(BaseModel):
+    listo: bool
+    version: str
+    componentes: dict
+
+
+class MonitoreoModelo(BaseModel):
+    modelo: ModeloIA
+    psi_max: float | None
+    variable_psi_max: str | None
+    psi_por_variable: dict[str, float] | None = None
+    metrica: str | None
+    valor: float | None
+    base: float | None
+    estado: Literal["OK", "ALERTA_DRIFT", "REVISION_DESEMPENO", "SIN_MODELO", "ERROR"]
+    ventana_actual: str | None = None
+    detalle: str | None = None
+
+
+class MonitoreoModelosOut(BaseModel):
+    fecha: str
+    modelos: list[MonitoreoModelo]
+    umbrales: dict
+    simulado: str | None = None
+    nota: str

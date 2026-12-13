@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: InvierteYa API (MVP · Sesión 3)
+  title: InvierteYa API (MVP · Sesión 4)
   description: 'Inversión fraccionada desde $5 a través de un **catálogo de 5 fideicomisos**
     administrados por un banco, con perfil de riesgo explicable (cuestionario en 2
     tandas), aporte repartido, IA predictiva (abandono y flujos) y protección de datos
@@ -9,8 +9,44 @@ info:
 
     **Todo lo externo está SIMULADO:** pasarela, adquirente, suiche, emisor, banco
     fiduciario, casa de bolsa, CVV y KMS. Solo datos sintéticos.'
-  version: 0.3.0
+  version: 0.4.0
 paths:
+  /salud:
+    get:
+      tags:
+      - Salud
+      summary: Salud Vivo
+      description: '*Liveness*: el proceso responde (si falla, el orquestador reinicia
+        el contenedor).'
+      operationId: salud_vivo_salud_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SaludOut'
+  /salud/listo:
+    get:
+      tags:
+      - Salud
+      summary: Salud Listo
+      description: '*Readiness*: catálogo, KMS, bitácora íntegra y modelos (sin modelos
+        = degradado a reglas, sigue listo).'
+      operationId: salud_listo_salud_listo_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListoOut'
+        '503':
+          description: Service Unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListoOut'
   /v1/usuarios:
     post:
       tags:
@@ -1214,6 +1250,48 @@ paths:
           content:
             application/json:
               schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/operaciones/monitoreo-modelos:
+    get:
+      tags:
+      - Operaciones
+      summary: Monitoreo Modelos
+      description: 'Drift de datos (PSI por variable) y desempeño vs línea base de
+        los 4 modelos (contrato S4 §8.2).
+
+        Lo corre a diario el job programado. Una alerta abre revisión humana: **no
+        se reentrena solo**.'
+      operationId: monitoreo_modelos_v1_operaciones_monitoreo_modelos_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: simular_drift
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - perfil
+            - abandono
+            - flujos
+            - aml
+            type: string
+          - type: 'null'
+          description: 'Demo: desplaza una variable de ese modelo para ver la ALERTA_DRIFT'
+          title: Simular Drift
+        description: 'Demo: desplaza una variable de ese modelo para ver la ALERTA_DRIFT'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MonitoreoModelosOut'
         '422':
           description: Validation Error
           content:
@@ -2938,6 +3016,24 @@ components:
       - titulo
       - texto
       title: Leccion
+    ListoOut:
+      properties:
+        listo:
+          type: boolean
+          title: Listo
+        version:
+          type: string
+          title: Version
+        componentes:
+          additionalProperties: true
+          type: object
+          title: Componentes
+      type: object
+      required:
+      - listo
+      - version
+      - componentes
+      title: ListoOut
     MetricasAmlOut:
       properties:
         modelo:
@@ -2973,6 +3069,106 @@ components:
       - alertas_por_1000_operaciones
       - umbrales
       title: MetricasAmlOut
+    MonitoreoModelo:
+      properties:
+        modelo:
+          type: string
+          enum:
+          - perfil
+          - abandono
+          - flujos
+          - aml
+          title: Modelo
+        psi_max:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Psi Max
+        variable_psi_max:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Variable Psi Max
+        psi_por_variable:
+          anyOf:
+          - additionalProperties:
+              type: number
+            type: object
+          - type: 'null'
+          title: Psi Por Variable
+        metrica:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Metrica
+        valor:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Valor
+        base:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Base
+        estado:
+          type: string
+          enum:
+          - OK
+          - ALERTA_DRIFT
+          - REVISION_DESEMPENO
+          - SIN_MODELO
+          - ERROR
+          title: Estado
+        ventana_actual:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ventana Actual
+        detalle:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Detalle
+      type: object
+      required:
+      - modelo
+      - psi_max
+      - variable_psi_max
+      - metrica
+      - valor
+      - base
+      - estado
+      title: MonitoreoModelo
+    MonitoreoModelosOut:
+      properties:
+        fecha:
+          type: string
+          title: Fecha
+        modelos:
+          items:
+            $ref: '#/components/schemas/MonitoreoModelo'
+          type: array
+          title: Modelos
+        umbrales:
+          additionalProperties: true
+          type: object
+          title: Umbrales
+        simulado:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Simulado
+        nota:
+          type: string
+          title: Nota
+      type: object
+      required:
+      - fecha
+      - modelos
+      - umbrales
+      - nota
+      title: MonitoreoModelosOut
     PerfilOut:
       properties:
         perfil:
@@ -3674,6 +3870,19 @@ components:
       - registros_reenvueltos
       - kms
       title: RotacionLlavesOut
+    SaludOut:
+      properties:
+        estado:
+          type: string
+          title: Estado
+        version:
+          type: string
+          title: Version
+      type: object
+      required:
+      - estado
+      - version
+      title: SaludOut
     SupresionOut:
       properties:
         usuario_id:
