@@ -109,7 +109,7 @@ Contrato S4 §8.2. `ia/monitoreo_modelos.py` lo ejecuta a diario el job programa
 1. **Desarrollo:** datos sintéticos o seudonimizados (capa Plata), semilla fija, split temporal y métricas contra metas escritas **antes** de entrenar.
 2. **Validación independiente:** otra persona del equipo corre `pytest` y revisa las métricas, el sesgo y la Model Card. Todo el código pasa SAST/SCA en el pipeline.
 3. **Aprobación:** el dueño del modelo propone y aprueba quien indica §1 (cumplimiento o banco para los modelos de riesgo alto).
-4. **Despliegue:** artefacto versionado. Si el modelo no carga, la API sigue funcionando **solo con reglas** (`motor` lo indica en cada respuesta).
+4. **Despliegue:** artefacto versionado. **La versión de scikit-learn queda fijada** en `requirements.txt` (`<1.10`), porque un modelo guardado con una versión no siempre carga en otra. El CI lo detectó: con scikit-learn 1.10 el Isolation Forest no cargaba. Si el modelo no carga, la API sigue funcionando **solo con reglas** (`motor` lo indica en cada respuesta) y deja una advertencia en el log. Para subir de versión hay que reentrenar y volver a medir (pasos 1 a 3).
 5. **Monitoreo:** §5.
 6. **Reentrenamiento:** **nunca automático**. Se dispara por drift, caída de desempeño o un cambio de regla, y repite los pasos 1 a 3.
 7. **Retiro:** si un modelo no se puede explicar o muestra un sesgo no mitigable, vuelve a **reglas** y se documenta.

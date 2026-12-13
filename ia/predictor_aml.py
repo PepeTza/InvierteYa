@@ -8,6 +8,7 @@ cumplimiento (supervisión humana). Entrenado con datos 100% sintéticos.
 """
 from __future__ import annotations
 
+import logging
 import math
 from datetime import datetime, timedelta
 from functools import lru_cache
@@ -96,7 +97,10 @@ def _cargar():
         import joblib
 
         return joblib.load(RUTA_MODELO)
-    except Exception:  # noqa: BLE001 - la API sigue funcionando solo con reglas
+    except Exception as e:  # noqa: BLE001 - la API sigue funcionando solo con reglas
+        # No falla en silencio: suele ser otra versión de scikit-learn (fijada en requirements.txt).
+        logging.getLogger(__name__).warning("Modelo AML no disponible (%s: %s); se usan solo reglas.",
+                                            type(e).__name__, e)
         return None
 
 
