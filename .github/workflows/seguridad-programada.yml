@@ -1,0 +1,162 @@
+# Seguridad PROGRAMADA · Sesión 4 · responde a la retroalimentación S3-1:
+# "Las comprobaciones de seguridad se tienen que hacer regularmente, no cada vez que se cambie la app."
+#
+# Corre aunque nadie toque el código:
+#   - todos los días (10:00 UTC = 06:00 Caracas): SAST, SCA, secretos y controles operativos;
+#   - los lunes (11:00 UTC): además, DAST con OWASP ZAP.
+# Si algo falla se abre (o se comenta) un issue automático. Calendario y responsables:
+# docs/seguridad/CALENDARIO_CONTROLES.md
+name: Seguridad programada
+
+on:
+  schedule:
+    - cron: "0 10 * * *"   # diario
+    - cron: "0 11 * * 1"   # semanal (lunes): incluye DAST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sast-bandit:
+    name: SAST (Bandit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Ejecutar Bandit
+        run: |
+          set -o pipefail
+          pip install bandit
+          bandit -r app ia scripts -ll 2>&1 | tee bandit-report.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bandit-report-${{ github.run_id }}
+          path: bandit-report.txt
+
+  sca-dependencias:
+    name: SCA (pip-audit y npm audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Auditar dependencias Python
+        run: |
+          set -o pipefail
+          pip install pip-audit
+          pip-audit -r requirements.txt 2>&1 | tee pip-audit-report.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+      - name: Auditar dependencias front-end
+        run: |
+          set -o pipefail
+          npm ci --prefix frontend
+          npm audit --prefix frontend --audit-level=high 2>&1 | tee npm-audit-report.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sca-reports-${{ github.run_id }}
+          path: |
+            pip-audit-report.txt
+            npm-audit-report.txt
+
+  secretos-gitleaks:
+    name: Secretos (Gitleaks, historial completo)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Ejecutar Gitleaks
+        run: |
+          docker run --rm -v "${{ github.workspace }}:/repo" zricethezav/gitleaks:latest \
+            detect --source=/repo --redact --report-format json --report-path /repo/gitleaks-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gitleaks-report-${{ github.run_id }}
+          path: gitleaks-report.json
+
+  controles-operativos:
+    name: Controles operativos (bitácora, llaves, re-cribado, modelos)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: "pip"
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+      - name: Ejecutar controles
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python scripts/controles_programados.py --salida controles-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: controles-report-${{ github.run_id }}
+          path: controles-report.json
+
+  dast-zap:
+    name: DAST semanal (OWASP ZAP)
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '0 11 * * 1'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: "pip"
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+      - name: Levantar la API y ejecutar ZAP Baseline
+        run: |
+          python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 > uvicorn.log 2>&1 &
+          SERVER_PID=$!
+          trap "kill $SERVER_PID 2>/dev/null || true" EXIT
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:8000/openapi.json > /dev/null && break
+            sleep 1
+          done
+          docker run --rm --network host -v "${{ github.workspace }}:/zap/wrk:rw" \
+            -t ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t http://127.0.0.1:8000 -r zap-report.html -w zap-report.md -I
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: zap-reports-${{ github.run_id }}
+          path: |
+            zap-report.html
+            zap-report.md
+
+  reportar-fallas:
+    name: Abrir issue si algo falló
+    needs: [sast-bandit, sca-dependencias, secretos-gitleaks, controles-operativos, dast-zap]
+    if: failure()
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Crear o comentar el issue de seguridad
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          TITULO="Seguridad programada: falla en la ejecución automática"
+          CUERPO="La revisión programada encontró un problema. Detalle y reportes: $RUN_URL"
+          NUM=$(gh issue list --repo "$REPO" --state open --search "$TITULO in:title" --json number -q '.[0].number')
+          if [ -n "$NUM" ]; then
+            gh issue comment "$NUM" --repo "$REPO" --body "$CUERPO"
+          else
+            gh issue create --repo "$REPO" --title "$TITULO" --body "$CUERPO"
+          fi
