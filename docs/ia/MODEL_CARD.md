@@ -1,8 +1,9 @@
-# Model Card · Sistema de IA de InvierteYa (Sesión 3)
+# Model Card · Sistema de IA de InvierteYa (Sesión 4)
 
-**InvierteYa · Equipo D · Sesión 3 (MVP Seguro con IA Integrada)**  
-**Versión:** 2.0 (Sesión 3) · **Fecha:** 25-nov-2026  
-**Código y artefactos:** `ia/`, `docs/ia/metricas.json`, `docs/ia/metricas_abandono.json`, `docs/ia/metricas_flujos.json`
+**InvierteYa · Equipo D · Sesión 4 (Producto final)**  
+**Versión:** 3.0 (Sesión 4) · **Fecha:** 13-dic-2026 · v2.0 (S3): 25-nov-2026  
+**Código y artefactos:** `ia/`, `docs/ia/metricas.json`, `docs/ia/metricas_abandono.json`, `docs/ia/metricas_flujos.json`, `docs/ia/metricas_aml.json`  
+**Gobernanza de los 4 modelos:** `docs/ia/GOBERNANZA_IA.md`
 
 > **Aviso de alcance (MVP académico):** todos los modelos descritos en esta Model Card fueron
 > entrenados y evaluados con **datos 100% sintéticos** (cero personas ni tarjetas reales). Todas las
@@ -164,7 +165,19 @@ para los 5 fideicomisos del catálogo:
 
 ---
 
-## 5. Diseño de modelos para Sesión 4
+## 5. Sesión 4: qué se implementó y qué sigue diseñado
+
+**Implementado en S4:**
+
+| Pieza | Qué es | Dónde está el detalle |
+|---|---|---|
+| **Modelo 4 · Monitoreo AML** | Reglas de 5 tipologías + Isolation Forest (300 árboles). Score = máximo de ambos. Recall 0,973, falsos positivos 2,36%, AUC 0,985 en el período de prueba temporal. Solo alerta al oficial de cumplimiento (humano). | `docs/regtech/AML_KYC.md`, `docs/ia/metricas_aml.json` |
+| **Monitoreo de los 4 modelos** | PSI por variable y métrica vs línea base, a diario, con alerta e *issue* automático. Todos en OK al 13-dic. | `GOBERNANZA_IA.md` §5, `ia/monitoreo_modelos.py` |
+| **Gobernanza** | Explicabilidad, sesgo, supervisión humana y ciclo de vida de los 4 modelos. | `docs/ia/GOBERNANZA_IA.md` |
+
+Los modelos de perfil, abandono y flujos **no se reentrenaron** en S4: siguen siendo la versión S3 descrita en las secciones 2 a 4. El monitoreo confirma que siguen estables.
+
+**Siguen diseñados, no implementados (próxima fase):**
 
 1. **Rescate anticipado (30 días):** clasificación binaria + regresión de monto esperado para que el banco
    fiduciario estime cuánto efectivo mantener líquido por fideicomiso. Variables: rescates previos,
