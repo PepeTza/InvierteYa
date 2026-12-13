@@ -4,7 +4,7 @@
 **Código:** `app/core/kyc.py`, `app/core/aml.py`, `ia/generar_dataset_aml.py`, `ia/entrenar_aml.py`, `ia/predictor_aml.py`  
 **Pruebas:** `tests/test_regtech_s4.py` (RT-01 a RT-24) · **Contrato:** `docs/equipo/CONTRATO_API_S4.md` §4, §6 y §7
 
-> **Alcance:** todo es **SIMULADO** y con datos **100% sintéticos**: el proveedor KYC, el registro SAIME, las listas ONU, OFAC y PEP, y las transacciones. Ninguna persona, cédula ni tarjeta real se usó en el código ni en herramientas de IA. Las referencias normativas marcadas con **[verificar]** se confirman contra la fuente primaria antes de llevarlas a las láminas (plan S4 §7).
+> **Alcance:** todo es **SIMULADO** y con datos **100% sintéticos**: el proveedor KYC, el registro SAIME, las listas ONU, OFAC y PEP, y las transacciones. Ninguna persona, cédula ni tarjeta real se usó en el código ni en herramientas de IA. Las referencias a la Res. SUDEBAN 010.25 se verificaron contra su texto oficial el 13-dic-2026 (ver `docs/cumplimiento/MATRIZ_CUMPLIMIENTO.md` §2.4).
 
 ---
 
@@ -16,7 +16,7 @@ En la S3, `aprobar_kyc` **aprobaba siempre**. En la S4 la identidad se verifica 
 |---|---|---|---|
 | 1 | **SAIME**, registro de identidad | Que la cédula existe, coincide con la fecha de nacimiento y está vigente. **La edad sale de aquí** y ya no se pregunta. | `COINCIDE` · `NO_COINCIDE` · `NO_EXISTE` |
 | 2 | **Prueba de vida y biometría** del proveedor KYC | Que la selfie es de una persona viva y coincide con el documento | Puntaje 0-1: ≥ 0,85 aprueba, 0,60-0,85 revisión, < 0,60 rechaza |
-| 3 | **Lista consolidada del Consejo de Seguridad de la ONU** | Sanciones (cribado obligatorio) **[verificar]** | `SIN_COINCIDENCIA` · `COINCIDENCIA` |
+| 3 | **Lista consolidada del Consejo de Seguridad de la ONU** | Sanciones (Res. 010.25, art. 34 num. 4.9) | `SIN_COINCIDENCIA` · `COINCIDENCIA` |
 | 4 | **OFAC SDN** | Sanciones (referencia para el banco corresponsal en USD) | `SIN_COINCIDENCIA` · `COINCIDENCIA` |
 | 5 | **Lista PEP** | Persona expuesta políticamente: debida diligencia reforzada | `NO_PEP` · `PEP` |
 
@@ -24,7 +24,7 @@ En la S3, `aprobar_kyc` **aprobaba siempre**. En la S4 la identidad se verifica 
 
 - El **proveedor KYC aliado** verifica y **recomienda**.
 - El **banco fiduciario decide**, porque es el **sujeto obligado** ante SUDEBAN en materia de LC/FT/FPADM.
-- InvierteYa no custodia fondos en la fase 1. Aplica *"conozca al cliente de su cliente"* (KYCC) y le comparte el expediente al banco (Res. SUDEBAN 010.25 **[verificar artículo]**).
+- InvierteYa no custodia fondos en la fase 1. Aplica *"conozca al cliente de su cliente"* (KYCC) y le comparte el expediente al banco (Res. SUDEBAN 010.25, art. 61).
 
 | Condición | Estado | Quién decide | Puede invertir |
 |---|---|---|---|
@@ -163,7 +163,7 @@ score_final = max(score_reglas, score_modelo)  →  < 0,5 sin alerta · 0,5-0,8 
 |---|---|---|---|
 | Ver la cola (de mayor a menor riesgo) | `GET /v1/cumplimiento/alertas?estado=PENDIENTE` | Oficial de cumplimiento | — |
 | Decidir con motivo (≥ 10 caracteres) | `PATCH /v1/cumplimiento/alertas/{id}` → `DESCARTAR` o `ESCALAR` | Oficial | `DECISION_ALERTA_AML:<decisión>` |
-| Borrador del reporte de actividad sospechosa | `GET /v1/cumplimiento/reportes/{id}` | El **banco fiduciario** lo evalúa y lo remite a la **UNIF** **[verificar canal]** | Hash SHA-256 del reporte |
+| Borrador del reporte de actividad sospechosa | `GET /v1/cumplimiento/reportes/{id}` | El **banco fiduciario** lo evalúa y lo remite a la **UNIF** por escrito y por vía electrónica (Res. 010.25, art. 13 y 108); al usuario no se le informa (art. 111) | Hash SHA-256 del reporte |
 | Decidir un KYC en revisión | `POST /v1/cumplimiento/kyc/{id}/decision` | Oficial del banco | `DECISION_KYC:<decisión>` |
 | Re-cribado | `POST /v1/operaciones/rescreening` | Job programado | `RESCREENING_LISTAS` |
 | Métricas | `GET /v1/cumplimiento/metricas` | Cumplimiento / gobernanza | — |
@@ -183,7 +183,7 @@ score_final = max(score_reglas, score_modelo)  →  < 0,5 sin alerta · 0,5-0,8 
 | **Rectificación** (nombre y email; se vuelven a cifrar; el historial no guarda el valor anterior) | `PATCH /v1/usuarios/{id}/datos-personales` | RT-18, RT-24 |
 | **Exportación** portable (JSON descargable) | `GET /v1/usuarios/{id}/datos-personales/exportar` | RT-20, RT-24 |
 | Supresión (la identificación KYC se conserva cifrada por LC/FT) | `DELETE /v1/usuarios/{id}/datos-personales` | RT-22 |
-| **Retención** por categoría, con plazo y base legal | Campo `retencion[]` (plazos LC/FT **[verificar en Res. 010.25]**) | RT-19 |
+| **Retención** por categoría, con plazo y base legal | Campo `retencion[]` (10 años, Res. 010.25 art. 65) | RT-19 |
 | **Política de privacidad versionada** | `GET /v1/privacidad/politica` (público) + `version_politica` en el consentimiento | RT-21, RT-24 |
 | **Minimización**: email y cédula enmascarados fuera de la vista del titular; seudónimo en AML | `datos_personales(quien="operador")`, alertas | RT-09, RT-19 |
 | Cifrado en reposo de la cédula y la fecha de nacimiento | AES-256-GCM (`CifradorCampos`) | RT-04 |

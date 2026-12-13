@@ -333,10 +333,10 @@ Responde a la retroalimentación S3-3.
 {
   "politica_privacidad": {"version": "2026.12-S4", "aceptada_en": "…"},
   "retencion": [
-    {"categoria": "Identificación y KYC", "plazo": "verificar en Res. 010.25", "base_legal": "LC/FT (sujeto obligado)", "al_suprimir": "Se conserva cifrado durante el plazo legal"},
+    {"categoria": "Identificación y KYC", "plazo": "10 años desde el fin de la relación", "base_legal": "Res. SUDEBAN 010.25, art. 65 (sujeto obligado)", "al_suprimir": "Se conserva cifrado durante el plazo legal"},
     {"categoria": "Respuestas del cuestionario", "plazo": "Mientras la cuenta esté activa", "base_legal": "Idoneidad (perfil)", "al_suprimir": "Se borra"},
     {"categoria": "Actividad en la app", "plazo": "12 meses", "base_legal": "Consentimiento (alertas)", "al_suprimir": "Se borra"},
-    {"categoria": "Aportes, rescates y adhesiones", "plazo": "verificar en Res. 010.25", "base_legal": "Registro contable y LC/FT", "al_suprimir": "Se conserva con seudónimo"}
+    {"categoria": "Aportes, rescates y adhesiones", "plazo": "10 años desde cada operación", "base_legal": "Res. SUDEBAN 010.25, art. 65", "al_suprimir": "Se conserva con seudónimo"}
   ],
   "accesos": [{"quien": "titular", "cuando": "…"}, {"quien": "operador", "cuando": "…", "motivo": "ACCESO_OPERADOR_DATOS"}]
 }

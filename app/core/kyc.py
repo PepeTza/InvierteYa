@@ -3,7 +3,7 @@
 
 El proveedor KYC aliado (SIMULADO) verifica la identidad contra cinco fuentes y RECOMIENDA;
 el banco fiduciario, que es el sujeto obligado, DECIDE. InvierteYa aplica "conozca al cliente de
-su cliente" (Res. SUDEBAN 010.25; verificar el artículo antes de citarlo).
+su cliente" (Res. SUDEBAN 010.25, art. 61).
 
   1. SAIME (registro de identidad) ........ la cédula existe, coincide y está vigente; de aquí sale la edad
   2. Prueba de vida + biometría ........... la selfie es de una persona viva y coincide con el documento
