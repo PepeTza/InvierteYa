@@ -39,3 +39,19 @@
 
 - **Las cuatro normas citadas están vigentes:** `083.12` (2012, fideicomisos), `063.15` (2015, protección al usuario), `001.21` (2021, Fintech/ITFB) y `010.25` (2025, LC/FT/FPADM).
 - **Ojo con la confusión frecuente (pregunta típica de defensa):** no confundir la **Res. 083.12** (fideicomisos, **vigente**) con la **Res. 083.18** (prevención de legitimación de capitales, **derogada** en marzo de 2025 por la **Res. 010.25**). InvierteYa ya cita la `010.25` vigente para LC/FT/KYCC y la `083.12` vigente para la operación fiduciaria.
+
+---
+
+## 5. Actualización de la Sesión 4 (13-dic-2026): artículos de la Res. 010.25
+
+Verificados contra el texto oficial publicado (G.O. 43.098, 57 páginas). Sirven para la matriz de cumplimiento (`docs/cumplimiento/MATRIZ_CUMPLIMIENTO.md` §2.4):
+
+| Tema | Artículo | Qué dice (resumen) |
+|---|---|---|
+| Oficial de cumplimiento | Art. 13 | Decide si se elabora y remite el RAS a la UNIF, si se archiva o si se le hace seguimiento, y deja constancia |
+| Resoluciones del Consejo de Seguridad de la ONU | Art. 34 num. 4.9 | El manual debe aplicar las resoluciones de la ONU sobre bloqueo preventivo de bienes |
+| Conozca al cliente de su cliente | Art. 61 | Conocer la actividad, el origen de los fondos y la identidad de los socios, clientes o proveedores del cliente |
+| Conservación de documentos | **Art. 65** | **10 años**: la identificación desde el fin de la relación, las operaciones desde su ejecución y los RAS desde su remisión |
+| PEP | Art. 79-80 | Identificación plena y monitoreo; la condición se mantiene 5 años después del cese en el cargo |
+| Operaciones sospechosas | Art. 106-108 | La forma y el plazo del reporte los regula la UNIF; el RAS se remite a la UNIF por escrito y por vía electrónica |
+| No revelación (*tipping-off*) | Art. 111 | Se instruye a los empleados para no informar al cliente que es objeto de verificación o de reporte |
