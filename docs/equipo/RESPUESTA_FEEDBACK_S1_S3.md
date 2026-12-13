@@ -94,7 +94,7 @@ flowchart TB
 
 ## 5. Qué quedó pendiente (honestidad)
 
-- Numeración PCI-DSS v4.0.1 marcada **[verificar]** en la matriz: falta contrastarla con el PDF oficial.
+- Circular vigente de SUDEBAN sobre uso de nube pública y ubicación de servidores (matriz §4).
 - Precio de PostgreSQL Multi-AZ tomado de un agregador: falta confirmarlo en la calculadora de AWS.
 - La comisión real de la pasarela y la exoneración del Pago Móvil P2C dependen de la negociación.
 - Consulta a SUNAVAL sobre el fideicomiso colectivo.

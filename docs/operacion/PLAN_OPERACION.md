@@ -155,7 +155,7 @@ Todos siguen el mismo ciclo: **detectar → contener → diagnosticar → resolv
 ## 8. Atención al usuario y reclamos
 
 - **Canales:** formulario en la app y correo. Cada reclamo recibe un número y queda en la bitácora.
-- **Plazos internos:** acuse en ≤ 24 h y respuesta en ≤ 5 días hábiles. Confirmar contra el plazo que fija la Res. SUDEBAN 063.15 **[verificar]**.
+- **Plazos internos:** acuse en ≤ 24 h y respuesta en ≤ 5 días hábiles (la Res. SUDEBAN 063.15, G.O. 40.809, fija hasta 15 días hábiles para reclamos de tarjetas y 20 días continuos para otros reclamos; nuestros plazos son más estrictos).
 - **Escalamiento:** si el reclamo es sobre el fideicomiso, se traslada al banco fiduciario con copia al usuario.
 - **Métrica:** reclamos por cada 1.000 usuarios y tiempo de respuesta, en el informe mensual del piloto.
 

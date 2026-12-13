@@ -101,7 +101,7 @@
   - **La corrección más importante**: los $3,09 M son aportes. Nuestro ingreso con el SOM es de unos $48k al año.
   - Con tarjeta el margen es casi cero; el Pago Móvil es rentable si el banco exonera el P2C (el BCV fija un tope de 1,5%).
   - Hay 5 fuentes de ingreso. La que más pesa es la **originación**: el banco nos paga $5 por cada cliente verificado.
-  - Infraestructura: unos **$202 al mes**.
+  - Infraestructura: **~$202 al mes** en piloto (**~$354/mes** con el SOM, < $0,03/usuario).
   - **Equilibrio en el mes 31**: se piden **$250k**.
 - **L15 Cierre (40 s):**
   - "Pedimos: un banco fiduciario aliado, $250k de capital semilla y el piloto supervisado."
@@ -112,7 +112,7 @@
 
 | Falla | Qué hacer |
 |---|---|
-| La app no carga | Video de respaldo; `python scripts/demo_maria.py` en consola |
+| La app no carga | Video de respaldo (`S4_EquipoD_Demo.mp4`); como respaldo mínimo de pagos y cierre en consola, `python scripts/demo_maria.py` |
 | Se pasa el tiempo | Daniel recorta la L13 a 2 frases; nunca recortar la L14 |
 | Pregunta que nadie sabe | "No lo validamos todavía; está en nuestras brechas (matriz §5)." No inventar cifras |
 

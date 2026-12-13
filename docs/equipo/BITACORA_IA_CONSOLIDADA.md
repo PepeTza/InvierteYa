@@ -19,7 +19,7 @@ El Equipo D usó asistentes de IA durante todo el proyecto: **Claude (Anthropic)
 | **S1** · Idea y modelo de negocio | Ver el entregable de la S1 | Claude | Investigación de mercado, modelo de negocio y ficha de IA | Bitácora entregada con el documento de la S1 |
 | **S2** · Prototipo y certificación | 16 | Claude, Claude Code y Lucidchart | Backend simulado con ISO 8583, diagramas, baseline de IA, plan de certificación, front y verificación ISO 8583 | `docs/equipo/BITACORA_IA_S2.md` |
 | **S3** · MVP seguro con IA | 8 | Claude, Claude Code (OpenCode) y Antigravity (Gemini) | Catálogo de fideicomisos, IA predictiva (abandono y flujos), cifrado AES-256-GCM, DevSecOps, STRIDE y front del MVP | `docs/equipo/BITACORA_IA_S3.md` |
-| **S4** · Producto final y cumplimiento | 13 | Claude Code (Claude) | KYC verificable, AML con IA, habeas data, seguridad programada, token por usuario, rescate, monitoreo de drift, front, matriz, sandbox, operación, viabilidad y cierre | `docs/equipo/BITACORA_IA_S4.md` |
+| **S4** · Producto final y cumplimiento | 14 | Claude Code (Claude) y Antigravity (Gemini) | KYC verificable, AML con IA, habeas data, seguridad programada, token por usuario, rescate, monitoreo de drift, front, matriz, sandbox, operación, viabilidad, revisión y cierre | `docs/equipo/BITACORA_IA_S4.md` |
 
 ## 3. Cómo validamos lo que produjo la IA
 
