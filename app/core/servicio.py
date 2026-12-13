@@ -26,7 +26,8 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from app.core import aml as aml_mod
 from app.core import catalogo as cat
-from app.core import conciliacion, kyc as kyc_mod, perfil as perfil_mod, tutor
+from app.core import conciliacion, kyc as kyc_mod, perfil as perfil_mod, rescate as rescate_mod, tutor
+from app.core.autenticacion import RegistroTokens
 from app.core.fideicomiso import FideicomisoSimulado, a_dolares, calcular_unidades
 from app.core.pasarela_simulada import ConfigPasarela, PasarelaSimulada
 from app.core.seguridad_datos import (CifradorCampos, KMSSimulado, a_capa_plata, agregar_capa_oro,
@@ -152,6 +153,9 @@ class InvierteYa:
         self._pronostico: tuple[date, dict] | None = None
         self.listas = kyc_mod.ListasSimuladas()               # ONU / OFAC / PEP sintéticas
         self.aml = aml_mod.MonitorAML()
+        self.tokens = RegistroTokens()                       # token por usuario (S4 · corrige BOLA)
+        self.rescates: dict[str, dict] = {}
+        self.idempotencia_rescates: dict[tuple[str, str], str] = {}
 
     # ------------------------------------------------------------------ usuarios y PII cifrada
     def registrar(self, nombre: str, email: str) -> Usuario:
@@ -591,6 +595,90 @@ class InvierteYa:
             aporte["mensaje"] = "Estamos confirmando tu pago con el banco. No vuelvas a intentarlo aún."
             self.excepciones.append({"tipo": "REVERSO_PENDIENTE", "aporte_id": aporte["id"]})
 
+    # ------------------------------------------------------------------ rescate de unidades (S4)
+    def unidades_disponibles(self, usuario_id: str, fideicomiso_id: str) -> Decimal:
+        asignadas = sum((Decimal(asg["unidades"]) for a in self.aportes.values()
+                         if a["usuario_id"] == usuario_id and a["estado"] == "ASIGNADO"
+                         for asg in a["asignaciones"] if asg["fideicomiso_id"] == fideicomiso_id), Decimal(0))
+        rescatadas = sum((Decimal(r["unidades"]) for r in self.rescates.values()
+                          if r["usuario_id"] == usuario_id and r["fideicomiso_id"] == fideicomiso_id), Decimal(0))
+        return asignadas - rescatadas
+
+    def solicitar_rescate(self, usuario_id: str, fideicomiso_id: str, clave_idempotencia: str,
+                          unidades: str | Decimal | None = None, monto: str | Decimal | None = None,
+                          destino_tipo: str = "PAGO_MOVIL", token_destino: str | None = None,
+                          momento: datetime | None = None) -> dict:
+        """Contrato S4 §5: vende unidades ya asignadas. Distinto del reverso (que deshace un cobro fallido)."""
+        u = self._usuario(usuario_id)
+        previo = self.idempotencia_rescates.get((u.id, clave_idempotencia))
+        if previo:
+            return {**self.rescates[previo], "duplicado": True}
+        if u.suprimido:
+            raise ErrorNegocio("USUARIO_SUPRIMIDO", "El usuario ejerció su derecho de supresión de datos.")
+        self._exigir_kyc(u)
+        f = self._fideicomiso(fideicomiso_id)
+        if destino_tipo not in rescate_mod.DESTINOS or not token_destino:
+            raise ErrorNegocio("RESCATE_INVALIDO", "Indica el destino del dinero (Pago Móvil o transferencia).")
+        disponibles = self.unidades_disponibles(u.id, fideicomiso_id)
+        try:
+            uds, bruto = rescate_mod.calcular(Decimal(str(unidades)) if unidades is not None else None,
+                                              Decimal(str(monto)) if monto is not None else None,
+                                              f["valor_unidad"], disponibles)
+        except ValueError as e:
+            codigo = str(e)
+            raise ErrorNegocio(codigo, "Pide unidades o monto (uno solo, mayor que cero)." if codigo == "RESCATE_INVALIDO"
+                               else f"Solo tienes {disponibles} unidades en '{f['nombre']}'.") from e
+        momento = momento or datetime.now()
+        n = rescate_mod.dias_habiles(f["rescate_dias"])
+        liquida = rescate_mod.fecha_liquidacion(momento.date(), n)
+        comision = (bruto * rescate_mod.COMISION_RESCATE_PCT / 100).quantize(Decimal("0.01"))
+        neto = bruto - comision
+        r = {"id": "rsc_" + secrets.token_hex(5), "usuario_id": u.id, "fideicomiso_id": fideicomiso_id,
+             "nombre_fideicomiso": f["nombre"], "estado": "SOLICITADO", "unidades": str(uds),
+             "valor_unidad": str(f["valor_unidad"]), "monto_bruto": str(bruto),
+             "comision_rescate_usd": str(comision), "monto_neto": str(neto),
+             "monto_centavos": int(neto * 100), "destino_tipo": destino_tipo,
+             "token_destino_huella": aml_mod.hash_token(token_destino),
+             "fecha_solicitud": momento.date().isoformat(), "fecha_liquidacion": liquida.isoformat(),
+             "dias_liquidacion": f"T+{n}", "mensaje": rescate_mod.mensaje(neto, destino_tipo, liquida, n),
+             "leccion": self._leccion(u, "ANTES_RESCATE"), "creado_en": momento.isoformat(timespec="seconds"),
+             "eventos": [{"estado": "SOLICITADO", "detalle": f"{uds} unidades a ${f['valor_unidad']}"}],
+             "duplicado": False}
+        self.rescates[r["id"]] = r
+        self.idempotencia_rescates[(u.id, clave_idempotencia)] = r["id"]
+        u.consultas += 1
+        # Monitoreo AML (pass-through): solo alerta al oficial; no se informa al usuario.
+        self.monitorear_operacion(u.id, "RESCATE", float(neto), momento, r["id"], medio_pago=destino_tipo)
+        return dict(r)
+
+    def rescates_usuario(self, usuario_id: str) -> list[dict]:
+        u = self._usuario(usuario_id)
+        return sorted((dict(r) for r in self.rescates.values() if r["usuario_id"] == u.id),
+                      key=lambda r: r["creado_en"], reverse=True)
+
+    def _procesar_rescates(self, fecha: date) -> dict:
+        """Cierre: vende lo solicitado hoy (orden de venta) y paga lo que liquida hoy o antes."""
+        hoy = fecha.isoformat()
+        ventas, por_fid, pagados = [], {}, []
+        for r in self.rescates.values():
+            if r["estado"] == "SOLICITADO" and r["fecha_solicitud"] <= hoy:
+                ventas += self.fideicomiso.vender(r["fideicomiso_id"], r["monto_centavos"])
+                por_fid[r["fideicomiso_id"]] = por_fid.get(r["fideicomiso_id"], 0) + r["monto_centavos"]
+                r["estado"] = "VENTA_EJECUTADA"
+                r["eventos"].append({"estado": "VENTA_EJECUTADA", "detalle": f"Orden de venta del cierre {hoy}"})
+            if r["estado"] == "VENTA_EJECUTADA" and r["fecha_liquidacion"] <= hoy:
+                self.fideicomiso.pagar(r["fideicomiso_id"], r["monto_centavos"], r["id"], hoy)
+                r["estado"] = "LIQUIDADO"
+                r["eventos"].append({"estado": "LIQUIDADO", "detalle": f"Pagado por {r['destino_tipo']} el {hoy}"})
+                pagados.append(r["id"])
+        pendiente = sum(self.fideicomiso.por_pagar.values())
+        reservado = sum(r["monto_centavos"] for r in self.rescates.values() if r["estado"] == "VENTA_EJECUTADA")
+        exc = [] if pendiente == reservado else [{"tipo": "DIFERENCIA_RESCATES",
+                                                  "diferencia_centavos": pendiente - reservado,
+                                                  "accion": "Revisar pagos de rescates con el fiduciario"}]
+        return {"rescates_por_fideicomiso": por_fid, "ordenes_venta": ventas, "rescates_liquidados": pagados,
+                "por_pagar_centavos": pendiente, "excepciones": exc}
+
     # ------------------------------------------------------------------ portafolio consolidado
     def portafolio(self, usuario_id: str) -> dict:
         u = self._usuario(usuario_id)
@@ -604,6 +692,10 @@ class InvierteYa:
                 p = por_fid.setdefault(asg["fideicomiso_id"], {"unidades": Decimal(0), "aportes": 0})
                 p["unidades"] += Decimal(asg["unidades"])
                 p["aportes"] += 1
+        for r in self.rescates.values():                     # S4: las unidades rescatadas salen al solicitar
+            if r["usuario_id"] == u.id and r["fideicomiso_id"] in por_fid:
+                por_fid[r["fideicomiso_id"]]["unidades"] -= Decimal(r["unidades"])
+        por_fid = {f: p for f, p in por_fid.items() if p["unidades"] > 0}
 
         fideicomisos, saldo_total, unidades_total = [], Decimal(0), Decimal(0)
         mezcla = {"renta_fija": Decimal(0), "fondos": Decimal(0), "acciones": Decimal(0)}
@@ -896,6 +988,7 @@ class InvierteYa:
                 u.consentimientos[k] = False
             u.historial_consentimientos.append({"consentimiento": "*", "valor": False, "fecha": ahora})
             u.suprimido = True
+            self.tokens.revocar_usuario(u.id)              # S4: el token deja de funcionar
         return {"usuario_id": u.id, "estado": "DATOS_DE_USO_SUPRIMIDOS", "seudonimo": seudonimo,
                 "suprimido": ["nombre", "email", "edad_kyc", "respuestas_cuestionario",
                               "lecciones_vistas", "actividad_en_la_app", "consentimientos"],
@@ -969,6 +1062,11 @@ class InvierteYa:
         abono = liquidacion["total_neto"] + cobertura - ingresos_iya
         self.fideicomiso.recibir_abono(fecha.isoformat(), abono, por_fid)
 
+        # Propuesta de órdenes de compra por fideicomiso (InvierteYa propone, el fiduciario aprueba)
+        propuesta = self.fideicomiso.proponer_ordenes(por_fid)
+        batch = self.fideicomiso.aprobar_y_ejecutar(propuesta)
+        rescates = self._procesar_rescates(fecha)              # S4: órdenes de venta y pagos
+
         n1 = conciliacion.nivel1_pagos_vs_liquidacion(del_dia, liquidacion)
         n2 = conciliacion.nivel2_aportes_vs_fideicomiso(
             por_fid, liquidacion["total_neto"], cobertura, ingresos_iya,
@@ -981,14 +1079,16 @@ class InvierteYa:
                     fid = asg["fideicomiso_id"]
                     unidades[fid] = unidades.get(fid, Decimal(0)) + Decimal(asg["unidades"])
                     tramos[fid] = tramos.get(fid, 0) + 1
+        for r in self.rescates.values():
+            if r["fecha_solicitud"] > fecha.isoformat():
+                continue
+            unidades[r["fideicomiso_id"]] = unidades.get(r["fideicomiso_id"], Decimal(0)) - Decimal(r["unidades"])
+            tramos[r["fideicomiso_id"]] = tramos.get(r["fideicomiso_id"], 0) + 1
         valores = {fid: f["valor_unidad"] for fid, f in self.catalogo.obtener().items()}
         n3 = conciliacion.nivel3_unidades_vs_custodia(unidades, self.fideicomiso.estado_posiciones(),
                                                       tramos, valores)
 
-        excepciones = n1["excepciones"] + n2["excepciones"] + n3["excepciones"]
-        # Propuesta de órdenes por fideicomiso (InvierteYa propone, el fiduciario aprueba)
-        propuesta = self.fideicomiso.proponer_ordenes(por_fid)
-        batch = self.fideicomiso.aprobar_y_ejecutar(propuesta)
+        excepciones = n1["excepciones"] + n2["excepciones"] + n3["excepciones"] + rescates["excepciones"]
         resultado = {"fecha": fecha.isoformat(), "conciliado": not excepciones,
                      "niveles": [n1, n2, n3], "excepciones": excepciones,
                      "aportes_por_fideicomiso": por_fid,
@@ -997,6 +1097,10 @@ class InvierteYa:
                                              "costo_pasarela_centavos": cobertura,
                                              "margen_neto_centavos": ingresos_iya - cobertura},
                      "propuesta_ordenes": propuesta, "batch": batch,
+                     "rescates_por_fideicomiso": rescates["rescates_por_fideicomiso"],
+                     "ordenes_venta": rescates["ordenes_venta"],
+                     "rescates_liquidados": rescates["rescates_liquidados"],
+                     "rescates_por_pagar_centavos": rescates["por_pagar_centavos"],
                      "iso_cierre_pasarela": liquidacion["iso_cierre"], "ya_cerrado": False}
         self.cierres[fecha.isoformat()] = resultado
         return resultado
