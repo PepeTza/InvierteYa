@@ -1,14 +1,15 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useIsPresent } from 'motion/react'
-import type {
-  Aporte, Catalogo, Consentimiento, CuestionarioS3, Distribucion, Leccion, MedioPago,
-  ResultadoAdhesion, ResultadoPerfil, Revision, Usuario,
+import {
+  fijarTokenUsuario,
+  type Aporte, type Catalogo, type Consentimiento, type CuestionarioS3, type Distribucion, type KycOut,
+  type Leccion, type MedioPago, type ResultadoAdhesion, type ResultadoPerfil, type Revision, type Usuario,
 } from './lib/api'
 
 export type Pantalla =
   | 'bienvenida' | 'registro' | 'kyc' | 'cuestionario' | 'perfil'
   | 'explorar' | 'adhesion' | 'tarjeta' | 'aporte' | 'resultado'
-  | 'portafolio' | 'tanda2'
+  | 'portafolio' | 'tanda2' | 'privacidad' | 'rescate'
 
 export const PASOS_REGISTRO: { pantallas: Pantalla[]; nombre: string }[] = [
   { pantallas: ['registro'], nombre: 'Cuenta' },
@@ -41,6 +42,9 @@ export interface Estado {
   pantalla: Pantalla
   direccion: 1 | -1
   usuario?: Usuario
+  kyc?: KycOut
+  /** Panel de demo: identidad sintética para el próximo KYC (escenario aprobado, PEP, lista ONU…). */
+  kycDemo?: { cedula: string; selfie: string; etiqueta: string }
   respuestas: Partial<CuestionarioS3>
   preguntaActual: number
   perfil?: ResultadoPerfil
@@ -62,12 +66,17 @@ const INICIAL: Estado = {
   pantalla: 'bienvenida', direccion: 1, respuestas: {}, preguntaActual: 0,
   origenExploracion: 'onboarding', aportes: [], simularInactivo: false,
 }
-const CLAVE = 'invierteya.estado.v3'
+// v4 (S4): el usuario trae su propio token. Un estado v3 guardado no lo tiene y se descarta.
+// El token vive solo en sessionStorage (se borra al cerrar la pestaña). Prototipo: en producción iría
+// en una cookie HttpOnly emitida por el API Gateway.
+const CLAVE = 'invierteya.estado.v4'
 
 function leer(): Estado {
   try {
     const guardado = sessionStorage.getItem(CLAVE)
-    return guardado ? { ...INICIAL, ...JSON.parse(guardado) } : INICIAL
+    const estado: Estado = guardado ? { ...INICIAL, ...JSON.parse(guardado) } : INICIAL
+    fijarTokenUsuario(estado.usuario?.token_acceso)
+    return estado
   } catch {
     return INICIAL
   }
@@ -88,6 +97,7 @@ export function ProveedorEstado({ children }: { children: ReactNode }) {
   useEffect(() => {
     try { sessionStorage.setItem(CLAVE, JSON.stringify(estado)) } catch { /* modo privado */ }
   }, [estado])
+  useEffect(() => { fijarTokenUsuario(estado.usuario?.token_acceso) }, [estado.usuario])
 
   const ir = useCallback((pantalla: Pantalla, direccion: 1 | -1 = 1) =>
     setEstado(e => ({ ...e, pantalla, direccion })), [])

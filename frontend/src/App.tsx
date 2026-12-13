@@ -18,11 +18,14 @@ import Aporte from './screens/Aporte'
 import Resultado from './screens/Resultado'
 import Portafolio from './screens/Portafolio'
 import Tanda2 from './screens/Tanda2'
+import Privacidad from './screens/Privacidad'
+import Rescate from './screens/Rescate'
 
 const PANTALLAS: Record<Pantalla, ComponentType> = {
   bienvenida: Bienvenida, registro: Registro, kyc: Kyc, cuestionario: Cuestionario, perfil: Perfil,
   explorar: ExplorarFideicomisos, adhesion: Adhesion, tarjeta: Tarjeta,
   aporte: Aporte, resultado: Resultado, portafolio: Portafolio, tanda2: Tanda2,
+  privacidad: Privacidad, rescate: Rescate,
 }
 
 // Ruta que se muestra en la barra de direcciones de la versión web.
@@ -30,6 +33,7 @@ const RUTAS: Record<Pantalla, string> = {
   bienvenida: '', registro: 'registro', kyc: 'verificacion', cuestionario: 'perfil/cuestionario',
   perfil: 'perfil', tanda2: 'perfil/afinar', explorar: 'fideicomisos', adhesion: 'contrato',
   tarjeta: 'metodo-de-pago', aporte: 'aportar', resultado: 'aportar/estado', portafolio: 'portafolio',
+  privacidad: 'privacidad', rescate: 'retirar',
 }
 
 // Mapa del flujo: ayuda a la audiencia a ubicarse durante la demo.
@@ -38,7 +42,7 @@ const FLUJO: { nombre: string; corto: string; pantallas: Pantalla[]; opcional?: 
   { nombre: 'Verificación de identidad', corto: 'Identidad', pantallas: ['kyc'] },
   { nombre: 'Perfil de riesgo', corto: 'Perfil', pantallas: ['cuestionario', 'perfil', 'tanda2'] },
   { nombre: 'Explorar y aportar', corto: 'Opcional', opcional: true, pantallas: ['explorar', 'adhesion', 'tarjeta', 'aporte', 'resultado'] },
-  { nombre: 'Portafolio', corto: 'Portafolio', pantallas: ['portafolio'] },
+  { nombre: 'Portafolio, retiros y privacidad', corto: 'Portafolio', pantallas: ['portafolio', 'rescate', 'privacidad'] },
 ]
 
 // Tamaños de diseño. En ventanas chicas el marco se ESCALA completo para que nada quede cortado.
@@ -92,7 +96,7 @@ function MapaFlujo({ actual, horizontal = false }: { actual: Pantalla; horizonta
     <div className="max-w-64 space-y-8">
       <div className="space-y-2">
         <Logo />
-        <p className="text-sm text-suave">Prototipo navegable · Sesión 3 · Equipo D</p>
+        <p className="text-sm text-suave">Prototipo navegable · Sesión 4 · Equipo D</p>
       </div>
       <ol className="space-y-1">
         {FLUJO.map((f, i) => (
@@ -275,7 +279,7 @@ function BarraSitio() {
       )}
       {conCuenta && (
         <nav className="flex items-center gap-1 text-sm font-semibold">
-          {([['portafolio', 'Mi portafolio'], ['explorar', 'Explorar'], ['aporte', 'Aportar']] as const).map(([p, texto]) => {
+          {([['portafolio', 'Mi portafolio'], ['explorar', 'Explorar'], ['aporte', 'Aportar'], ['rescate', 'Retirar'], ['privacidad', 'Privacidad']] as const).map(([p, texto]) => {
             const activo = estado.pantalla === p || (p === 'aporte' && estado.pantalla === 'resultado')
             return (
               <button key={p} onClick={() => {
@@ -408,7 +412,7 @@ export default function App() {
             {!agrandada && (
               <div className="flex h-16 w-full items-center gap-4" style={{ maxWidth: WEB.ancho * escalaWeb + PANEL + SEPARACION }}>
                 <Logo tamano="sm" />
-                <span className="hidden text-xs text-suave 2xl:inline">Prototipo navegable · Sesión 3 · Equipo D</span>
+                <span className="hidden text-xs text-suave 2xl:inline">Prototipo navegable · Sesión 4 · Equipo D</span>
                 <div className="ml-auto"><MapaFlujo actual={estado.pantalla} horizontal /></div>
               </div>
             )}
