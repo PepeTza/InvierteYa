@@ -33,15 +33,120 @@ class UsuarioOut(BaseModel):
 
 
 class KycIn(BaseModel):
+    """KYC verificable (S4). Sin `cedula` se usa una identidad de demo limpia (compatibilidad S3)."""
+    cedula: str | None = Field(None, examples=["V-12345678"],
+                               description="SINTÉTICA. Demo: V-00000001 lista ONU, V-00000002 PEP, "
+                                           "V-99999999 no existe en SAIME")
+    fecha_nacimiento: str | None = Field(None, examples=["2002-03-15"], description="AAAA-MM-DD")
+    selfie_token: str | None = Field(None, examples=["sel_demo_ok"],
+                                     description="Simulado: sel_demo_ok (0,95) · sel_demo_dudosa (0,72) · "
+                                                 "sel_demo_falla (0,40)")
     edad: int | None = Field(None, ge=18, le=100, examples=[24],
-                             description="Edad verificada por el KYC simulado (default 24)")
+                             description="Solo compatibilidad S3: edad de la identidad de demo (default 24)")
+
+
+class Verificacion(BaseModel):
+    fuente: str
+    resultado: str
+    puntaje: float | None = None
 
 
 class KycOut(BaseModel):
     usuario_id: str
-    kyc: str
+    kyc: Literal["PENDIENTE", "APROBADO", "REVISION_MANUAL", "RECHAZADO"]
+    kyc_aprobado: bool = False
+    edad_kyc: int | None
+    nivel_riesgo_lcft: Literal["BAJO", "MEDIO", "ALTO"] | None = None
+    verificado_contra: list[Verificacion] = []
+    recomendado_por: str | None = None
+    decision_por: str | None = None
+    motivos: list[str] = []
     compartido_con_fiduciario: bool
-    edad_kyc: int
+    proximo_cribado: str | None = None
+
+
+class DecisionKycIn(BaseModel):
+    decision: Literal["APROBAR", "RECHAZAR"]
+    motivo: str = Field(..., min_length=10, max_length=500,
+                        examples=["PEP de bajo nivel; debida diligencia reforzada completada"])
+
+
+class RescreeningOut(BaseModel):
+    usuarios_revisados: int
+    nuevas_coincidencias: int
+    pasaron_a_revision: list[str]
+    fecha: str
+    version_listas: int
+
+
+# ---------------------------------------------------------------- RegTech: monitoreo AML (S4)
+Tipologia = Literal["FRACCIONAMIENTO", "VELOCIDAD", "PASS_THROUGH", "MULTIPLES_MEDIOS", "INCOHERENTE_PERFIL"]
+
+
+class TipologiaOut(BaseModel):
+    codigo: str
+    descripcion: str
+
+
+class AlertaOut(BaseModel):
+    alerta_id: str
+    usuario_id: str
+    seudonimo: str
+    score: float
+    nivel: Literal["BAJO", "MEDIO", "ALTO"]
+    score_reglas: float
+    score_modelo: float | None
+    tipologias: list[TipologiaOut]
+    explicacion: list[str]
+    operaciones: list[str]
+    estado: Literal["PENDIENTE", "DESCARTADA", "ESCALADA"]
+    creada_en: str
+    actualizada_en: str | None = None
+    motor: str
+    accion_permitida: Literal["SOLO_ALERTAR"]
+    decision: dict | None = None
+    reporte_id: str | None = None
+
+
+class DecisionAlertaIn(BaseModel):
+    decision: Literal["DESCARTAR", "ESCALAR"]
+    motivo: str = Field(..., min_length=10, max_length=500,
+                        examples=["Patrón de fraccionamiento sin justificación de ingresos"])
+
+
+class ReporteOut(BaseModel):
+    reporte_id: str
+    estado: str
+    destinatario: str
+    alerta_id: str
+    seudonimo: str
+    hechos: list[str]
+    tipologias: list[str]
+    operaciones: list[dict]
+    score: float
+    nivel: str
+    analista: str
+    motivo_analista: str
+    decidido_en: str
+    hash_reporte: str
+    aviso: str
+
+
+class MetricasAmlOut(BaseModel):
+    modelo: dict | None
+    modelo_disponible: bool
+    operaciones_evaluadas: int
+    alertas_por_estado: dict[str, int]
+    alertas_por_1000_operaciones: float
+    umbrales: dict
+
+
+class ActividadSospechosaOut(BaseModel):
+    usuario_id: str
+    tipologia: str
+    operaciones_sinteticas: int
+    alerta_id: str | None
+    nota: str
 
 
 # ---------------------------------------------------------------- catálogo de fideicomisos
@@ -313,6 +418,8 @@ class PronosticoOut(BaseModel):
 class ConsentimientoIn(BaseModel):
     informes_agregados: bool | None = Field(None, description="Informes agregados anónimos (k >= 10)")
     alertas_ahorro: bool | None = Field(None, description="Avisos suaves del modelo de abandono")
+    version_politica: str | None = Field(None, examples=["2026.12-S4"],
+                                         description="Versión de la política de privacidad aceptada (default: vigente)")
 
 
 class ConsentimientoOut(BaseModel):
@@ -320,6 +427,7 @@ class ConsentimientoOut(BaseModel):
     consentimientos: dict[str, bool]
     actualizado_en: str
     historial: list[dict]
+    politica_privacidad: dict | None = None
     nota: str
 
 
@@ -340,6 +448,31 @@ class DatosPersonalesOut(BaseModel):
     proteccion: dict
     conservacion: str
     base_legal: str
+    kyc: dict | None = None
+    politica_privacidad: dict | None = None
+    retencion: list[dict] = []
+    historial_rectificaciones: list[dict] = []
+    accesos: list[dict] = []
+
+
+class RectificacionIn(BaseModel):
+    """Derecho de rectificación (art. 28). La cédula y la fecha de nacimiento requieren un nuevo KYC."""
+    nombre: str | None = Field(None, min_length=2, max_length=80, examples=["María P. (dato sintético)"])
+    email: str | None = Field(None, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$", examples=["maria.p@example.com"])
+
+
+class ExportacionOut(BaseModel):
+    formato: str
+    generado_en: str
+    titular: DatosPersonalesOut
+    detalle_aportes: list[dict]
+    detalle_rescates: list[dict]
+
+
+class PoliticaOut(BaseModel):
+    version: str
+    vigente_desde: str
+    resumen: list[str]
 
 
 class SupresionOut(BaseModel):

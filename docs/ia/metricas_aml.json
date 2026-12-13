@@ -1,0 +1,94 @@
+{
+  "version": "aml-if-2026.12-s4",
+  "fecha_entrenamiento": "2026-12-13",
+  "datos": "100% sintéticos (ia/generar_dataset_aml.py, semilla 42)",
+  "operaciones": {
+    "total": 31178,
+    "entrenamiento_dias_1_80": 20878,
+    "prueba_dias_81_120": 10300
+  },
+  "umbral_alerta": 0.5,
+  "cuantil_calibracion": 0.995,
+  "metas": {
+    "recall_min": 0.8,
+    "tasa_falsos_positivos_max": 0.05
+  },
+  "reglas": {
+    "recall": 0.973,
+    "recall_por_tipologia": {
+      "FRACCIONAMIENTO": 1.0,
+      "INCOHERENTE_PERFIL": 0.9231,
+      "MULTIPLES_MEDIOS": 1.0,
+      "PASS_THROUGH": 1.0,
+      "VELOCIDAD": 1.0
+    },
+    "tasa_falsos_positivos": 0.023,
+    "precision": 0.4476,
+    "auc": 0.98,
+    "operaciones_marcadas_por_1000": 32.14,
+    "episodios_prueba": 37,
+    "usuarios_normales_prueba": 3436
+  },
+  "modelo": {
+    "recall": 0.2432,
+    "recall_por_tipologia": {
+      "FRACCIONAMIENTO": 0.6667,
+      "INCOHERENTE_PERFIL": 0.0,
+      "MULTIPLES_MEDIOS": 0.2,
+      "PASS_THROUGH": 0.5714,
+      "VELOCIDAD": 0.25
+    },
+    "tasa_falsos_positivos": 0.0006,
+    "precision": 0.8462,
+    "auc": 0.9447,
+    "operaciones_marcadas_por_1000": 1.84,
+    "episodios_prueba": 37,
+    "usuarios_normales_prueba": 3436
+  },
+  "combinado": {
+    "recall": 0.973,
+    "recall_por_tipologia": {
+      "FRACCIONAMIENTO": 1.0,
+      "INCOHERENTE_PERFIL": 0.9231,
+      "MULTIPLES_MEDIOS": 1.0,
+      "PASS_THROUGH": 1.0,
+      "VELOCIDAD": 1.0
+    },
+    "tasa_falsos_positivos": 0.0236,
+    "precision": 0.4452,
+    "auc": 0.9852,
+    "operaciones_marcadas_por_1000": 32.43,
+    "episodios_prueba": 37,
+    "usuarios_normales_prueba": 3436
+  },
+  "sesgo_combinado": {
+    "fpr_por_rango_edad": {
+      "18-25": 0.0239,
+      "26-35": 0.0218,
+      "36-50": 0.0249,
+      "51+": 0.0526
+    },
+    "fpr_por_rango_ahorro": {
+      "1": 0.0077,
+      "2": 0.0346,
+      "3": 0.0211,
+      "4": 0.0108,
+      "no_declarado": 0.0482
+    }
+  },
+  "variables": [
+    "monto_usd",
+    "log_monto",
+    "ops_24h",
+    "monto_24h",
+    "ops_7d",
+    "aportes_30d_vs_ahorro",
+    "medios_30d",
+    "horas_desde_anterior",
+    "es_rescate",
+    "rescate_vs_aportes_72h",
+    "cerca_umbral",
+    "cerca_umbral_24h"
+  ],
+  "cumple_metas": true
+}

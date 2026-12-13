@@ -1,4 +1,4 @@
-"""Servicio central de InvierteYa (lógica de negocio, sin dependencias web) · Sesión 3.
+"""Servicio central de InvierteYa (lógica de negocio, sin dependencias web) · Sesión 3 + S4.
 
 Orquesta el flujo de los diagramas 1 a 4 con el catálogo de fideicomisos:
   registro -> KYC simulado (aporta la edad) -> cuestionario en 2 tandas / perfil
@@ -10,6 +10,9 @@ Orquesta el flujo de los diagramas 1 a 4 con el catálogo de fideicomisos:
   IA: riesgo de abandono (solo sugiere) y pronóstico de flujos para el fiduciario
   privacidad: consentimiento separado, habeas data (acceso y supresión), PII cifrada en reposo,
           informes agregados Oro con k >= 10.
+  S4 (Track 1): KYC verificable contra SAIME, biometría y listas ONU/OFAC/PEP con decisión del banco
+          fiduciario; monitoreo AML con IA que solo alerta al oficial de cumplimiento; habeas data
+          completo (rectificación, exportación, retención, política versionada y registro de accesos).
 
 Todo se guarda en memoria: es un prototipo. Solo datos sintéticos.
 """
@@ -21,8 +24,9 @@ from dataclasses import asdict, dataclass, field, replace
 from datetime import date, datetime, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 
+from app.core import aml as aml_mod
 from app.core import catalogo as cat
-from app.core import conciliacion, perfil as perfil_mod, tutor
+from app.core import conciliacion, kyc as kyc_mod, perfil as perfil_mod, tutor
 from app.core.fideicomiso import FideicomisoSimulado, a_dolares, calcular_unidades
 from app.core.pasarela_simulada import ConfigPasarela, PasarelaSimulada
 from app.core.seguridad_datos import (CifradorCampos, KMSSimulado, a_capa_plata, agregar_capa_oro,
@@ -47,6 +51,47 @@ MENSAJES_RECHAZO = {
 MENSAJE_RECHAZO_GENERICO = ("Tu banco no aprobó el pago. Comunícate con tu banco "
                             "o intenta con otra tarjeta.")  # se usa también para 59 (fraude)
 
+# Habeas data (S4 · contrato §7)
+POLITICA_PRIVACIDAD = {
+    "version": "2026.12-S4",
+    "vigente_desde": "2026-12-14",
+    "resumen": [
+        "Usamos tus datos solo para prestarte el servicio de inversión, evaluar tu perfil y cumplir la "
+        "normativa contra la legitimación de capitales.",
+        "Tu identidad la verifica un proveedor KYC aliado y la aprueba el banco fiduciario.",
+        "Tus datos sensibles se guardan cifrados (AES-256-GCM).",
+        "Puedes consultar, rectificar, exportar y suprimir tus datos cuando quieras (Constitución, art. 28).",
+        "Nunca vendemos datos individuales; los informes agregados solo con tu consentimiento y k >= 10.",
+    ],
+}
+RETENCION = [
+    {"categoria": "Identificación y KYC", "plazo": "verificar en Res. 010.25",
+     "base_legal": "LC/FT (sujeto obligado)", "al_suprimir": "Se conserva cifrado durante el plazo legal"},
+    {"categoria": "Respuestas del cuestionario", "plazo": "Mientras la cuenta esté activa",
+     "base_legal": "Idoneidad (perfil)", "al_suprimir": "Se borra"},
+    {"categoria": "Actividad en la app", "plazo": "12 meses",
+     "base_legal": "Consentimiento (alertas)", "al_suprimir": "Se borra"},
+    {"categoria": "Aportes, rescates y adhesiones", "plazo": "verificar en Res. 010.25",
+     "base_legal": "Registro contable y LC/FT", "al_suprimir": "Se conserva con seudónimo"},
+]
+CAMPOS_RECTIFICABLES = ("nombre", "email")
+
+
+def enmascarar_cedula(cedula: str | None) -> str | None:
+    return f"{cedula[:2]}****{cedula[-4:]}" if cedula else None
+
+
+def _enmascarar_email(email: str | None) -> str | None:
+    if not email or "@" not in email:
+        return email
+    local, dominio = email.split("@", 1)
+    return f"{local[:1]}***@{dominio}"
+
+
+def _ahora_iso() -> str:
+    return datetime.now().astimezone().isoformat(timespec="seconds")
+
+
 CONSENTIMIENTOS_DEFECTO = {
     # Separado de los términos y desactivado por defecto (opt-in): informes agregados Oro.
     "informes_agregados": False,
@@ -67,6 +112,9 @@ class Usuario:
     nombre: str
     pii: dict = field(default_factory=dict, repr=False)   # email y edad KYC cifrados (AES-256-GCM)
     kyc_aprobado: bool = False
+    kyc_estado: str = "PENDIENTE"                          # PENDIENTE | APROBADO | REVISION_MANUAL | RECHAZADO
+    kyc_resultado: dict | None = None                     # sin PII: fuentes, nivel de riesgo y decisión
+    es_pep: bool = False
     adhesion_firmada: bool = False                        # firmó al menos una adhesión
     adhesiones: dict[str, dict] = field(default_factory=dict)   # fideicomiso_id -> documento firmado
     adhesion_general: dict | None = None                  # S2: adhesión sin fideicomiso antes del perfil
@@ -79,6 +127,9 @@ class Usuario:
     historial_consentimientos: list[dict] = field(default_factory=list)
     consultas: int = 0                                    # sesiones/consultas (insumo del modelo de abandono)
     suprimido: bool = False
+    politica_aceptada: dict = field(default_factory=dict)
+    historial_rectificaciones: list[dict] = field(default_factory=list)
+    accesos: list[dict] = field(default_factory=list)     # quién consultó los datos personales
 
 
 def _centavos_pct(monto_centavos: int, pct: Decimal) -> int:
@@ -99,11 +150,14 @@ class InvierteYa:
         self.cierres: dict[str, dict] = {}                   # fecha -> resultado (el cierre corre una vez)
         self.revisiones_perfil: list[dict] = []              # probabilidad < 60% o desacuerdo del usuario
         self._pronostico: tuple[date, dict] | None = None
+        self.listas = kyc_mod.ListasSimuladas()               # ONU / OFAC / PEP sintéticas
+        self.aml = aml_mod.MonitorAML()
 
     # ------------------------------------------------------------------ usuarios y PII cifrada
     def registrar(self, nombre: str, email: str) -> Usuario:
         u = Usuario(id="usr_" + secrets.token_hex(4), nombre=nombre)
         u.pii = self.cifrador.cifrar({"email": email, "edad": None}, self._ctx_pii(u.id))
+        u.politica_aceptada = {"version": POLITICA_PRIVACIDAD["version"], "aceptada_en": _ahora_iso()}
         self.usuarios[u.id] = u
         return u
 
@@ -137,15 +191,106 @@ class InvierteYa:
         return edad if edad is not None else EDAD_KYC_DEFECTO
 
     def aprobar_kyc(self, usuario_id: str, edad: int | None = None) -> dict:
-        """Proveedor de KYC SIMULADO: siempre aprueba y aporta la edad (ya no se pregunta en el
-        cuestionario). El resultado se comparte con el banco fiduciario."""
+        """Compatibilidad S3 (`{"edad": 24}`): verifica una identidad sintética limpia con esa edad."""
+        return self.verificar_kyc(usuario_id, edad=edad)
+
+    def verificar_kyc(self, usuario_id: str, cedula: str | None = None, fecha_nacimiento: str | None = None,
+                      selfie_token: str | None = None, edad: int | None = None,
+                      hoy: date | None = None) -> dict:
+        """KYC verificable (S4 · contrato §4): el proveedor KYC aliado (simulado) verifica contra SAIME,
+        biometría y listas ONU/OFAC/PEP y recomienda; el banco fiduciario (sujeto obligado) decide.
+        La cédula y la fecha de nacimiento se guardan cifradas (AES-256-GCM)."""
         u = self._usuario_activo(usuario_id)
+        hoy = hoy or date.today()
+        if cedula is None:
+            edad = edad if edad is not None else (self._leer_pii(u).get("edad") or EDAD_KYC_DEFECTO)
+            cedula, fecha_nacimiento = kyc_mod.identidad_demo(u.id, edad, hoy)
+        try:
+            r = kyc_mod.verificar(cedula, fecha_nacimiento, selfie_token, self.listas, hoy)
+        except kyc_mod.IdentidadInvalida as e:
+            raise ErrorNegocio("IDENTIDAD_NO_VERIFICADA", str(e)) from e
         datos = self._leer_pii(u)
-        datos["edad"] = edad if edad is not None else (datos.get("edad") or EDAD_KYC_DEFECTO)
+        datos.update({"cedula": r["cedula"], "fecha_nacimiento": r["fecha_nacimiento"], "edad": r["edad"]})
         self._guardar_pii(u, datos)
-        u.kyc_aprobado = True
-        return {"usuario_id": u.id, "kyc": "APROBADO", "compartido_con_fiduciario": True,
-                "edad_kyc": datos["edad"]}
+        decision_por = ("OFICIAL_CUMPLIMIENTO_BANCO (pendiente)" if r["estado"] == "REVISION_MANUAL"
+                        else "BANCO_FIDUCIARIO")
+        u.es_pep = r["es_pep"]
+        u.kyc_resultado = {"verificado_contra": r["verificado_contra"], "nivel_riesgo_lcft": r["nivel_riesgo_lcft"],
+                           "motivos": r["motivos"], "decision_por": decision_por,
+                           "proximo_cribado": r["proximo_cribado"], "version_listas": r["version_listas"],
+                           "verificado_en": _ahora_iso(), "decisiones": []}
+        self._fijar_estado_kyc(u, r["estado"])
+        return self._kyc_out(u)
+
+    def _fijar_estado_kyc(self, u: Usuario, estado: str):
+        u.kyc_estado = estado
+        u.kyc_aprobado = estado == "APROBADO"
+
+    def _kyc_out(self, u: Usuario) -> dict:
+        r = u.kyc_resultado or {}
+        return {"usuario_id": u.id, "kyc": u.kyc_estado, "kyc_aprobado": u.kyc_aprobado,
+                "edad_kyc": self._leer_pii(u).get("edad"), "nivel_riesgo_lcft": r.get("nivel_riesgo_lcft"),
+                "verificado_contra": r.get("verificado_contra", []), "recomendado_por": kyc_mod.RECOMENDADO_POR,
+                "decision_por": r.get("decision_por"), "motivos": r.get("motivos", []),
+                "compartido_con_fiduciario": True, "proximo_cribado": r.get("proximo_cribado")}
+
+    def decidir_kyc(self, usuario_id: str, decision: str, motivo: str, analista: str = "oficial_cumplimiento") -> dict:
+        """Decisión HUMANA del oficial de cumplimiento del banco sobre un KYC en revisión (contrato §4.4)."""
+        u = self._usuario_activo(usuario_id)
+        if u.kyc_estado != "REVISION_MANUAL":
+            raise ErrorNegocio("KYC_NO_EN_REVISION", f"El KYC está {u.kyc_estado}; solo se decide uno en revisión.")
+        if decision not in ("APROBAR", "RECHAZAR"):
+            raise ErrorNegocio("DECISION_INVALIDA", "La decisión debe ser APROBAR o RECHAZAR.")
+        if len((motivo or "").strip()) < 10:
+            raise ErrorNegocio("MOTIVO_REQUERIDO", "Explica el motivo de la decisión (mínimo 10 caracteres).")
+        u.kyc_resultado["decision_por"] = "OFICIAL_CUMPLIMIENTO_BANCO"
+        u.kyc_resultado["decisiones"].append({"decision": decision, "motivo": motivo.strip()[:500],
+                                              "analista": analista, "fecha": _ahora_iso()})
+        self._fijar_estado_kyc(u, "APROBADO" if decision == "APROBAR" else "RECHAZADO")
+        return self._kyc_out(u)
+
+    def rescreening(self, hoy: date | None = None, demo_usuario_id: str | None = None) -> dict:
+        """Re-cribado periódico de los usuarios aprobados contra las listas vigentes (contrato §4.5).
+        Una coincidencia nueva NO congela fondos en automático: abre una alerta y pasa a revisión."""
+        hoy = hoy or date.today()
+        if demo_usuario_id:                       # solo demo: la cédula aparece en la lista ONU sintética
+            cedula = self._leer_pii(self._usuario_activo(demo_usuario_id)).get("cedula")
+            if not cedula:
+                raise ErrorNegocio("KYC_PENDIENTE", "El usuario aún no tiene identidad verificada.")
+            self.listas.agregar("onu", cedula, hoy)
+        revisados, coincidencias, a_revision = 0, 0, []
+        for u in self.usuarios.values():
+            if u.suprimido or u.kyc_estado != "APROBADO":
+                continue
+            cedula = self._leer_pii(u).get("cedula")
+            if not cedula:
+                continue
+            revisados += 1
+            r = kyc_mod.recribar(cedula, self.listas)
+            u.kyc_resultado["proximo_cribado"] = (hoy + timedelta(days=kyc_mod.DIAS_ENTRE_CRIBADOS)).isoformat()
+            if r["coincidencia_sanciones"]:
+                coincidencias += 1
+                a_revision.append(u.id)
+                u.kyc_resultado.update({"verificado_contra": [v for v in u.kyc_resultado["verificado_contra"]
+                                                              if v["fuente"] == kyc_mod.FUENTE_SAIME
+                                                              or v["fuente"] == kyc_mod.FUENTE_BIOMETRIA]
+                                        + r["verificado_contra"],
+                                        "nivel_riesgo_lcft": "ALTO",
+                                        "decision_por": "OFICIAL_CUMPLIMIENTO_BANCO (pendiente)",
+                                        "motivos": ["Coincidencia nueva en listas de sanciones (re-cribado)."]})
+                self._fijar_estado_kyc(u, "REVISION_MANUAL")
+                self.aml.alertar_lista(self._contexto_aml(u),
+                                       f"Coincidencia nueva en listas de sanciones (versión {self.listas.version})")
+        return {"usuarios_revisados": revisados, "nuevas_coincidencias": coincidencias,
+                "pasaron_a_revision": a_revision, "fecha": hoy.isoformat(), "version_listas": self.listas.version}
+
+    def _exigir_kyc(self, u: Usuario):
+        if u.kyc_estado == "REVISION_MANUAL":
+            raise ErrorNegocio("KYC_EN_REVISION", "Tu verificación de identidad está en revisión por el banco.")
+        if u.kyc_estado == "RECHAZADO":
+            raise ErrorNegocio("KYC_RECHAZADO", "Tu verificación de identidad no fue aprobada por el banco.")
+        if not u.kyc_aprobado:
+            raise ErrorNegocio("KYC_PENDIENTE", "Debe completar la verificación de identidad.")
 
     # ------------------------------------------------------------------ catálogo
     def _fideicomiso(self, fideicomiso_id: str) -> dict:
@@ -177,8 +322,7 @@ class InvierteYa:
     def firmar_adhesion(self, usuario_id: str, acepta: bool, fideicomiso_id: str | None = None,
                         confirmacion_riesgo_extra: bool = False, momento: datetime | None = None) -> dict:
         u = self._usuario_activo(usuario_id)
-        if not u.kyc_aprobado:
-            raise ErrorNegocio("KYC_PENDIENTE", "Primero debe aprobarse la verificación de identidad.")
+        self._exigir_kyc(u)
         if not acepta:
             raise ErrorNegocio("ADHESION_RECHAZADA", "Sin aceptar el contrato de adhesión no se puede invertir.")
         if fideicomiso_id is None and u.perfil:
@@ -341,8 +485,7 @@ class InvierteYa:
 
         if u.suprimido:
             raise ErrorNegocio("USUARIO_SUPRIMIDO", "El usuario ejerció su derecho de supresión de datos.")
-        if not u.kyc_aprobado:
-            raise ErrorNegocio("KYC_PENDIENTE", "Debe completar la verificación de identidad.")
+        self._exigir_kyc(u)
         if not u.adhesion_firmada:
             raise ErrorNegocio("ADHESION_PENDIENTE", "Debe firmar el contrato de adhesión al fideicomiso.")
         if not u.perfil:
@@ -427,6 +570,10 @@ class InvierteYa:
                 evento("ASIGNADO", f"{total} unidades · {detalle}")
                 aporte["mensaje"] = f"¡Listo! Recibiste {total} unidades de participación."
                 aporte["leccion"] = self._leccion(u, "UNIDADES_ASIGNADAS")
+                # Monitoreo AML (S4): solo alerta al oficial de cumplimiento; nunca se le informa al
+                # usuario (prohibición de revelación) ni se bloquea la operación.
+                self.monitorear_operacion(u.id, "APORTE", monto_centavos / 100, momento, aporte["id"],
+                                          token=token, medio_pago=medio_pago)
 
         aporte["latencia_total_ms"] = round(aporte["latencia_pasarela_ms"]
                                             + (time.perf_counter() - t0) * 1000, 1)
@@ -551,10 +698,72 @@ class InvierteYa:
         self._pronostico = (hoy, r)
         return r
 
+    # ------------------------------------------------------------------ RegTech: monitoreo AML (S4)
+    def _contexto_aml(self, u: Usuario) -> dict:
+        ahorro = None
+        if u.cuestionario_cifrado is not None:
+            ahorro = self._cuestionario_guardado(u).ahorro_mensual_rango
+        return {"usuario_id": u.id, "seudonimo": self.kms.seudonimo(u.id), "ahorro_rango": ahorro,
+                "es_pep": u.es_pep}
+
+    def monitorear_operacion(self, usuario_id: str, tipo: str, monto_usd: float, momento: datetime,
+                             operacion_id: str, token: str | None = None, medio_pago: str | None = None) -> dict | None:
+        """Punto de entrada AML para aportes (aquí) y rescates (Track 2). Devuelve la alerta o None.
+        El token del medio de pago no se guarda: solo su huella SHA-256 para contar medios distintos."""
+        u = self._usuario(usuario_id)
+        op = {"id": operacion_id, "tipo": tipo, "monto_usd": float(monto_usd), "momento": momento,
+              "token_hash": aml_mod.hash_token(token), "medio_pago": medio_pago}
+        return self.aml.registrar_operacion(self._contexto_aml(u), op)
+
+    def alertas_aml(self, estado: str | None = None) -> list[dict]:
+        return self.aml.listar(estado)
+
+    def decidir_alerta(self, alerta_id: str, decision: str, motivo: str, analista: str = "oficial_cumplimiento") -> dict:
+        return self.aml.decidir(alerta_id, decision, motivo, analista)
+
+    def reporte_sospechoso(self, reporte_id: str) -> dict:
+        return self.aml.reporte(reporte_id)
+
+    def metricas_aml(self) -> dict:
+        return self.aml.metricas()
+
+    def simular_actividad_sospechosa(self, usuario_id: str, tipologia: str,
+                                     ahora: datetime | None = None) -> dict:
+        """Solo demo (contrato §6.5): genera operaciones SINTÉTICAS en el libro AML (no mueven dinero ni
+        pasan por la pasarela) que disparan la tipología pedida, para mostrar la alerta en vivo."""
+        u = self._usuario_activo(usuario_id)
+        ahora = ahora or datetime.now()
+        h = lambda horas: ahora - timedelta(hours=horas)   # noqa: E731
+        tope = aml_mod.modelo.tope_ahorro(self._contexto_aml(u)["ahorro_rango"])
+        planes = {
+            "FRACCIONAMIENTO": [("APORTE", m, h(6 - i), "tok_demo_1") for i, m in
+                                enumerate([95.0, 97.5, 98.0, 96.0, 99.0])],
+            "VELOCIDAD": [("APORTE", 10.0, h(20 - 2 * i), "tok_demo_1") for i in range(9)],
+            "PASS_THROUGH": [("APORTE", 400.0, h(48), "tok_demo_1"), ("RESCATE", 380.0, h(0), None)],
+            "MULTIPLES_MEDIOS": [("APORTE", 30.0, h(24 * (5 - 2 * i)), f"tok_demo_{i}") for i in range(3)],
+            "INCOHERENTE_PERFIL": [("APORTE", max(tope * 2.5, 75.0), h(24 * (10 - 4 * i)), "tok_demo_1")
+                                   for i in range(3)],
+        }
+        if tipologia not in planes:
+            raise ErrorNegocio("TIPOLOGIA_INVALIDA", f"Tipologías de demo: {', '.join(planes)}.")
+        alerta = None
+        for tipo, monto, momento, token in planes[tipologia]:
+            alerta = self.monitorear_operacion(u.id, tipo, monto, momento, "sim_" + secrets.token_hex(4),
+                                               token=token, medio_pago="DEMO_SINTETICO") or alerta
+        return {"usuario_id": u.id, "tipologia": tipologia, "operaciones_sinteticas": len(planes[tipologia]),
+                "alerta_id": alerta["alerta_id"] if alerta else None,
+                "nota": "Operaciones sintéticas solo en el libro AML: no mueven dinero ni pasan por la pasarela."}
+
     # ------------------------------------------------------------------ privacidad / habeas data
     def actualizar_consentimiento(self, usuario_id: str, informes_agregados: bool | None = None,
-                                  alertas_ahorro: bool | None = None) -> dict:
+                                  alertas_ahorro: bool | None = None, version_politica: str | None = None) -> dict:
         u = self._usuario_activo(usuario_id)
+        version = version_politica or POLITICA_PRIVACIDAD["version"]
+        if version != POLITICA_PRIVACIDAD["version"]:
+            raise ErrorNegocio("POLITICA_DESACTUALIZADA",
+                               f"La política vigente es la versión {POLITICA_PRIVACIDAD['version']}.")
+        if u.politica_aceptada.get("version") != version:
+            u.politica_aceptada = {"version": version, "aceptada_en": _ahora_iso()}
         cambios = {k: v for k, v in {"informes_agregados": informes_agregados,
                                      "alertas_ahorro": alertas_ahorro}.items() if v is not None}
         ahora = datetime.now().astimezone().isoformat(timespec="seconds")
@@ -564,12 +773,24 @@ class InvierteYa:
             u.consentimientos[k] = v
         return {"usuario_id": u.id, "consentimientos": dict(u.consentimientos),
                 "actualizado_en": ahora, "historial": list(u.historial_consentimientos),
+                "politica_privacidad": dict(u.politica_aceptada),
                 "nota": "Este consentimiento es independiente de los términos y puedes cambiarlo cuando quieras."}
 
-    def datos_personales(self, usuario_id: str) -> dict:
-        """Derecho de acceso (habeas data, Constitución art. 28)."""
+    @staticmethod
+    def politica_privacidad() -> dict:
+        return dict(POLITICA_PRIVACIDAD)
+
+    def _registrar_acceso(self, u: Usuario, quien: str, motivo: str):
+        u.accesos.append({"quien": quien, "cuando": _ahora_iso(), "motivo": motivo})
+
+    def datos_personales(self, usuario_id: str, quien: str = "titular") -> dict:
+        """Derecho de acceso (habeas data, Constitución art. 28). Cada consulta queda registrada; fuera
+        de la vista del titular, el email y la cédula salen enmascarados (contrato S4 §7.5)."""
         u = self._usuario(usuario_id)
+        self._registrar_acceso(u, quien, "CONSULTA_DATOS_PERSONALES" if quien == "titular"
+                               else "ACCESO_OPERADOR_DATOS")
         pii = self._leer_pii(u)
+        titular = quien == "titular"
         respuestas = None
         if u.cuestionario_cifrado is not None:
             c = self._cuestionario_guardado(u)
@@ -582,8 +803,16 @@ class InvierteYa:
         return {
             "usuario_id": u.id,
             "suprimido": u.suprimido,
-            "datos_identificacion": {"nombre": u.nombre, "email": pii.get("email"), "edad_kyc": pii.get("edad")},
+            "datos_identificacion": {
+                "nombre": u.nombre,
+                "email": pii.get("email") if titular else _enmascarar_email(pii.get("email")),
+                "cedula": pii.get("cedula") if titular else enmascarar_cedula(pii.get("cedula")),
+                "fecha_nacimiento": pii.get("fecha_nacimiento") if titular else None,
+                "edad_kyc": pii.get("edad")},
             "kyc_aprobado": u.kyc_aprobado,
+            "kyc": {"estado": u.kyc_estado,
+                    "verificado_contra": [v["fuente"] for v in (u.kyc_resultado or {}).get("verificado_contra", [])],
+                    "decision_por": (u.kyc_resultado or {}).get("decision_por")},
             "perfil": u.perfil,
             "respuestas_cuestionario": respuestas,
             "adhesiones": adhesiones,
@@ -597,16 +826,58 @@ class InvierteYa:
                             "Avisos suaves de ahorro (solo si lo consientes)",
                             "Informes agregados anónimos con k >= 10 (solo si lo consientes)"],
             "destinatarios": [{"destinatario": "Banco fiduciario aliado", "datos": "KYC, adhesiones y aportes"},
+                              {"destinatario": "Proveedor KYC aliado",
+                               "datos": "Cédula, fecha de nacimiento y selfie (solo para verificar la identidad)"},
                               {"destinatario": "Pasarela de pago aliada", "datos": "Solo el token del medio de pago"}],
             "proteccion": {"cifrado_en_reposo": "AES-256-GCM (cifrado por sobre)",
-                           "campos_cifrados": ["email", "edad_kyc", "respuestas_cuestionario"],
+                           "campos_cifrados": ["email", "cedula", "fecha_nacimiento", "edad_kyc",
+                                               "respuestas_cuestionario"],
                            "version_llave_activa": self.kms.version_activa,
                            "seudonimo_analitica": self.kms.seudonimo(u.id)},
             "conservacion": ("Los registros contables y de aportes se conservan el plazo exigido por la "
                              "normativa contra la legitimación de capitales (LC/FT); los datos de uso se "
                              "pueden suprimir con DELETE /v1/usuarios/{id}/datos-personales."),
             "base_legal": "Constitución de la República Bolivariana de Venezuela, art. 28 (habeas data)",
+            "politica_privacidad": dict(u.politica_aceptada),
+            "retencion": [dict(r) for r in RETENCION],
+            "historial_rectificaciones": list(u.historial_rectificaciones),
+            "accesos": list(u.accesos),
         }
+
+    def rectificar_datos(self, usuario_id: str, nombre: str | None = None, email: str | None = None) -> dict:
+        """Derecho de rectificación (art. 28). La cédula y la fecha de nacimiento NO se rectifican aquí:
+        requieren un nuevo KYC. El historial guarda fecha y campo, nunca el valor anterior."""
+        u = self._usuario_activo(usuario_id)
+        cambios = {k: v.strip() for k, v in {"nombre": nombre, "email": email}.items()
+                   if v is not None and v.strip()}
+        if not cambios:
+            raise ErrorNegocio("SIN_CAMBIOS", f"Indica al menos un campo a rectificar: {', '.join(CAMPOS_RECTIFICABLES)}.")
+        ahora = _ahora_iso()
+        if "nombre" in cambios:
+            u.nombre = cambios["nombre"]
+        if "email" in cambios:
+            datos = self._leer_pii(u)
+            datos["email"] = cambios["email"]
+            self._guardar_pii(u, datos)               # se vuelve a cifrar con una llave de datos nueva
+        for campo in cambios:
+            u.historial_rectificaciones.append({"campo": campo, "fecha": ahora})
+        return self.datos_personales(u.id)
+
+    def exportar_datos(self, usuario_id: str) -> dict:
+        """Portabilidad: todo lo de datos_personales + el detalle de aportes (y rescates, si existen)."""
+        u = self._usuario(usuario_id)
+        datos = self.datos_personales(u.id)
+        datos["accesos"][-1]["motivo"] = "EXPORTACION_DATOS_PERSONALES"
+        u.accesos[-1]["motivo"] = "EXPORTACION_DATOS_PERSONALES"
+        aportes = [{"id": a["id"], "fecha": a["fecha"], "monto": a["monto"], "medio_pago": a["medio_pago"],
+                    "comision_total_usd": a["comision_total_usd"], "estado": a["estado"],
+                    "distribucion": a["distribucion"], "unidades": a["unidades"],
+                    "asignaciones": [{k: x[k] for k in ("fideicomiso_id", "monto", "unidades", "valor_unidad")}
+                                     for x in a["asignaciones"]]}
+                   for a in self.aportes.values() if a["usuario_id"] == u.id]
+        rescates = [dict(r) for r in getattr(self, "rescates", {}).values() if r.get("usuario_id") == u.id]
+        return {"formato": "InvierteYa · exportación de datos personales (JSON)", "generado_en": _ahora_iso(),
+                "titular": datos, "detalle_aportes": aportes, "detalle_rescates": rescates}
 
     def suprimir_datos(self, usuario_id: str) -> dict:
         """Derecho de supresión: anonimiza los datos de uso y conserva solo el registro contable."""
@@ -615,7 +886,9 @@ class InvierteYa:
         if not u.suprimido:
             ahora = datetime.now().astimezone().isoformat(timespec="seconds")
             u.nombre = "Usuario suprimido"
-            self._guardar_pii(u, {"email": None, "edad": None})
+            pii = self._leer_pii(u)                   # la identificación KYC se conserva cifrada (LC/FT)
+            self._guardar_pii(u, {"email": None, "edad": None, "cedula": pii.get("cedula"),
+                                  "fecha_nacimiento": pii.get("fecha_nacimiento")})
             u.cuestionario_cifrado = None
             u.lecciones_vistas.clear()
             u.consultas = 0
@@ -627,7 +900,8 @@ class InvierteYa:
                 "suprimido": ["nombre", "email", "edad_kyc", "respuestas_cuestionario",
                               "lecciones_vistas", "actividad_en_la_app", "consentimientos"],
                 "conservado": ["aportes y movimientos contables", "adhesiones firmadas (hash SHA-256)",
-                               "perfil de idoneidad vigente al invertir"],
+                               "perfil de idoneidad vigente al invertir",
+                               "identificación KYC (cédula y fecha de nacimiento) cifrada"],
                 "motivo_conservacion": ("Obligación de conservar registros de operaciones para el banco "
                                         "fiduciario (normativa LC/FT y SUDEBAN).")}
 

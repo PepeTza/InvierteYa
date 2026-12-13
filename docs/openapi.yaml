@@ -11,6 +11,21 @@ info:
     fiduciario, casa de bolsa, CVV y KMS. Solo datos sintéticos.'
   version: 0.3.0
 paths:
+  /v1/privacidad/politica:
+    get:
+      tags:
+      - Privacidad
+      summary: Politica Privacidad
+      description: Política de privacidad vigente (versionada). Se registra qué versión
+        acepta cada usuario.
+      operationId: politica_privacidad_v1_privacidad_politica_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PoliticaOut'
   /v1/usuarios:
     post:
       tags:
@@ -44,11 +59,17 @@ paths:
       tags:
       - Usuarios
       summary: Kyc
-      description: 'Proveedor de KYC SIMULADO (siempre aprueba) y aporta la edad,
-        que ya no se pregunta en el
+      description: 'KYC verificable (S4): el proveedor KYC aliado (simulado) verifica
+        la cédula contra **SAIME**, la
 
-        cuestionario. La edad se guarda cifrada (AES-256-GCM). El resultado se comparte
-        con el fiduciario.'
+        prueba de vida y biometría, y las listas **ONU, OFAC y PEP**; el **banco fiduciario**
+        (sujeto obligado)
+
+        decide. Estados: `APROBADO`, `REVISION_MANUAL` (lo decide un oficial) o `RECHAZADO`.
+        La cédula y la
+
+        fecha de nacimiento se guardan cifradas. Sin `cedula` usa una identidad de
+        demo (compatibilidad S3).'
       operationId: kyc_v1_usuarios__usuario_id__kyc_post
       security:
       - HTTPBearer: []
@@ -81,11 +102,11 @@ paths:
                 $ref: '#/components/schemas/Error'
           description: Not Found
         '422':
-          description: Validation Error
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/HTTPValidationError'
+                $ref: '#/components/schemas/Error'
+          description: Unprocessable Content
   /v1/usuarios/{usuario_id}/adhesion:
     post:
       tags:
@@ -576,8 +597,10 @@ paths:
       tags:
       - Privacidad
       summary: Consentimiento
-      description: Otorga o retira, en cualquier momento, consentimientos separados
-        de los términos.
+      description: 'Otorga o retira, en cualquier momento, consentimientos separados
+        de los términos. Registra la
+
+        versión de la política de privacidad aceptada.'
       operationId: consentimiento_v1_usuarios__usuario_id__consentimiento_put
       security:
       - HTTPBearer: []
@@ -619,7 +642,9 @@ paths:
       - Privacidad
       summary: Datos Personales
       description: 'Derecho de acceso (Constitución art. 28): qué datos guardamos,
-        para qué, con quién y cómo se protegen.'
+        para qué, con quién, cuánto tiempo,
+
+        cómo se protegen y **quién los consultó**. Cada consulta queda en la bitácora.'
       operationId: datos_personales_v1_usuarios__usuario_id__datos_personales_get
       security:
       - HTTPBearer: []
@@ -649,6 +674,49 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+    patch:
+      tags:
+      - Privacidad
+      summary: Rectificar Datos Personales
+      description: 'Derecho de rectificación (art. 28): nombre y email. Se vuelven
+        a cifrar y queda el historial
+
+        (fecha y campo, sin el valor anterior). La cédula requiere un nuevo KYC.'
+      operationId: rectificar_datos_personales_v1_usuarios__usuario_id__datos_personales_patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: usuario_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Usuario Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RectificacionIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DatosPersonalesOut'
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Unprocessable Content
     delete:
       tags:
       - Privacidad
@@ -684,6 +752,42 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /v1/usuarios/{usuario_id}/datos-personales/exportar:
+    get:
+      tags:
+      - Privacidad
+      summary: Exportar Datos Personales
+      description: 'Portabilidad: descarga en JSON todos tus datos y el detalle de
+        tus aportes y rescates.'
+      operationId: exportar_datos_personales_v1_usuarios__usuario_id__datos_personales_exportar_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: usuario_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Usuario Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportacionOut'
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Not Found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /v1/fiduciario/informe-agregado:
     get:
       tags:
@@ -703,6 +807,271 @@ paths:
                 $ref: '#/components/schemas/InformeAgregadoOut'
       security:
       - HTTPBearer: []
+  /v1/cumplimiento/alertas:
+    get:
+      tags:
+      - Cumplimiento
+      summary: Alertas
+      description: 'Cola de alertas AML (reglas de tipologías + Isolation Forest),
+        de mayor a menor riesgo. El usuario
+
+        aparece con su seudónimo; nunca se le informa de la alerta (prohibición de
+        revelación).'
+      operationId: alertas_v1_cumplimiento_alertas_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: estado
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            pattern: ^(PENDIENTE|DESCARTADA|ESCALADA)$
+          - type: 'null'
+          title: Estado
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AlertaOut'
+                title: Response Alertas V1 Cumplimiento Alertas Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/cumplimiento/alertas/{alerta_id}:
+    patch:
+      tags:
+      - Cumplimiento
+      summary: Decidir Alerta
+      description: 'Decisión HUMANA con motivo obligatorio: `DESCARTAR` o `ESCALAR`.
+        Escalar genera el borrador del
+
+        reporte de actividad sospechosa para el banco fiduciario (sujeto obligado),
+        que lo remite a la UNIF.'
+      operationId: decidir_alerta_v1_cumplimiento_alertas__alerta_id__patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: alerta_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Alerta Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecisionAlertaIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertaOut'
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Unprocessable Content
+  /v1/cumplimiento/reportes/{reporte_id}:
+    get:
+      tags:
+      - Cumplimiento
+      summary: Reporte
+      description: Borrador del reporte de actividad sospechosa (sellado con SHA-256).
+      operationId: reporte_v1_cumplimiento_reportes__reporte_id__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: reporte_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Reporte Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReporteOut'
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Not Found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/cumplimiento/metricas:
+    get:
+      tags:
+      - Cumplimiento
+      summary: Metricas Aml
+      description: Métricas del modelo AML (datos sintéticos) y conteo de alertas
+        por estado.
+      operationId: metricas_aml_v1_cumplimiento_metricas_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MetricasAmlOut'
+      security:
+      - HTTPBearer: []
+  /v1/cumplimiento/kyc/{usuario_id}/decision:
+    post:
+      tags:
+      - Cumplimiento
+      summary: Decidir Kyc
+      description: El oficial de cumplimiento del banco decide un KYC en `REVISION_MANUAL`
+        (PEP o biometría dudosa).
+      operationId: decidir_kyc_v1_cumplimiento_kyc__usuario_id__decision_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: usuario_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Usuario Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecisionKycIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KycOut'
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Unprocessable Content
+  /v1/operaciones/rescreening:
+    post:
+      tags:
+      - Cumplimiento
+      summary: Rescreening
+      description: 'Re-cribado periódico contra las listas vigentes (lo ejecuta el
+        job programado). Una coincidencia
+
+        nueva NO congela fondos: abre una alerta y pasa el KYC a revisión manual.'
+      operationId: rescreening_v1_operaciones_rescreening_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: demo_usuario_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: 'Solo demo: agrega la cédula de este usuario a la lista ONU
+            sintética antes del cribado'
+          title: Demo Usuario Id
+        description: 'Solo demo: agrega la cédula de este usuario a la lista ONU sintética
+          antes del cribado'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RescreeningOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/demo/actividad-sospechosa:
+    post:
+      tags:
+      - Cumplimiento
+      summary: Actividad Sospechosa
+      description: 'Solo demo: genera operaciones SINTÉTICAS (no mueven dinero) que
+        disparan la tipología pedida.'
+      operationId: actividad_sospechosa_v1_demo_actividad_sospechosa_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: usuario_id
+        in: query
+        required: true
+        schema:
+          type: string
+          title: Usuario Id
+      - name: tipologia
+        in: query
+        required: false
+        schema:
+          enum:
+          - FRACCIONAMIENTO
+          - VELOCIDAD
+          - PASS_THROUGH
+          - MULTIPLES_MEDIOS
+          - INCOHERENTE_PERFIL
+          type: string
+          default: FRACCIONAMIENTO
+          title: Tipologia
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActividadSospechosaOut'
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Unprocessable Content
   /v1/operaciones/cierre:
     post:
       tags:
@@ -1042,6 +1411,33 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
 components:
   schemas:
+    ActividadSospechosaOut:
+      properties:
+        usuario_id:
+          type: string
+          title: Usuario Id
+        tipologia:
+          type: string
+          title: Tipologia
+        operaciones_sinteticas:
+          type: integer
+          title: Operaciones Sinteticas
+        alerta_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Alerta Id
+        nota:
+          type: string
+          title: Nota
+      type: object
+      required:
+      - usuario_id
+      - tipologia
+      - operaciones_sinteticas
+      - alerta_id
+      - nota
+      title: ActividadSospechosaOut
     AdhesionIn:
       properties:
         acepta:
@@ -1137,6 +1533,100 @@ components:
       - base_legal
       - leccion
       title: AdhesionOut
+    AlertaOut:
+      properties:
+        alerta_id:
+          type: string
+          title: Alerta Id
+        usuario_id:
+          type: string
+          title: Usuario Id
+        seudonimo:
+          type: string
+          title: Seudonimo
+        score:
+          type: number
+          title: Score
+        nivel:
+          type: string
+          enum:
+          - BAJO
+          - MEDIO
+          - ALTO
+          title: Nivel
+        score_reglas:
+          type: number
+          title: Score Reglas
+        score_modelo:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Score Modelo
+        tipologias:
+          items:
+            $ref: '#/components/schemas/TipologiaOut'
+          type: array
+          title: Tipologias
+        explicacion:
+          items:
+            type: string
+          type: array
+          title: Explicacion
+        operaciones:
+          items:
+            type: string
+          type: array
+          title: Operaciones
+        estado:
+          type: string
+          enum:
+          - PENDIENTE
+          - DESCARTADA
+          - ESCALADA
+          title: Estado
+        creada_en:
+          type: string
+          title: Creada En
+        actualizada_en:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Actualizada En
+        motor:
+          type: string
+          title: Motor
+        accion_permitida:
+          type: string
+          const: SOLO_ALERTAR
+          title: Accion Permitida
+        decision:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Decision
+        reporte_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reporte Id
+      type: object
+      required:
+      - alerta_id
+      - usuario_id
+      - seudonimo
+      - score
+      - nivel
+      - score_reglas
+      - score_modelo
+      - tipologias
+      - explicacion
+      - operaciones
+      - estado
+      - creada_en
+      - motor
+      - accion_permitida
+      title: AlertaOut
     AporteIn:
       properties:
         usuario_id:
@@ -1496,6 +1986,14 @@ components:
           - type: 'null'
           title: Alertas Ahorro
           description: Avisos suaves del modelo de abandono
+        version_politica:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Version Politica
+          description: 'Versión de la política de privacidad aceptada (default: vigente)'
+          examples:
+          - 2026.12-S4
       type: object
       title: ConsentimientoIn
     ConsentimientoOut:
@@ -1517,6 +2015,12 @@ components:
             type: object
           type: array
           title: Historial
+        politica_privacidad:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Politica Privacidad
         nota:
           type: string
           title: Nota
@@ -1771,6 +2275,39 @@ components:
         base_legal:
           type: string
           title: Base Legal
+        kyc:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Kyc
+        politica_privacidad:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Politica Privacidad
+        retencion:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Retencion
+          default: []
+        historial_rectificaciones:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Historial Rectificaciones
+          default: []
+        accesos:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Accesos
+          default: []
       type: object
       required:
       - usuario_id
@@ -1790,6 +2327,46 @@ components:
       - conservacion
       - base_legal
       title: DatosPersonalesOut
+    DecisionAlertaIn:
+      properties:
+        decision:
+          type: string
+          enum:
+          - DESCARTAR
+          - ESCALAR
+          title: Decision
+        motivo:
+          type: string
+          maxLength: 500
+          minLength: 10
+          title: Motivo
+          examples:
+          - Patrón de fraccionamiento sin justificación de ingresos
+      type: object
+      required:
+      - decision
+      - motivo
+      title: DecisionAlertaIn
+    DecisionKycIn:
+      properties:
+        decision:
+          type: string
+          enum:
+          - APROBAR
+          - RECHAZAR
+          title: Decision
+        motivo:
+          type: string
+          maxLength: 500
+          minLength: 10
+          title: Motivo
+          examples:
+          - PEP de bajo nivel; debida diligencia reforzada completada
+      type: object
+      required:
+      - decision
+      - motivo
+      title: DecisionKycIn
     DevolucionIn:
       properties:
         authorization_id:
@@ -1844,6 +2421,36 @@ components:
       - estado
       - detalle
       title: EventoAporte
+    ExportacionOut:
+      properties:
+        formato:
+          type: string
+          title: Formato
+        generado_en:
+          type: string
+          title: Generado En
+        titular:
+          $ref: '#/components/schemas/DatosPersonalesOut'
+        detalle_aportes:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Detalle Aportes
+        detalle_rescates:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Detalle Rescates
+      type: object
+      required:
+      - formato
+      - generado_en
+      - titular
+      - detalle_aportes
+      - detalle_rescates
+      title: ExportacionOut
     FideicomisoBanco:
       properties:
         id:
@@ -2071,6 +2678,32 @@ components:
       title: InformeAgregadoOut
     KycIn:
       properties:
+        cedula:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Cedula
+          description: 'SINTÉTICA. Demo: V-00000001 lista ONU, V-00000002 PEP, V-99999999
+            no existe en SAIME'
+          examples:
+          - V-12345678
+        fecha_nacimiento:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Fecha Nacimiento
+          description: AAAA-MM-DD
+          examples:
+          - '2002-03-15'
+        selfie_token:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Selfie Token
+          description: 'Simulado: sel_demo_ok (0,95) · sel_demo_dudosa (0,72) · sel_demo_falla
+            (0,40)'
+          examples:
+          - sel_demo_ok
         edad:
           anyOf:
           - type: integer
@@ -2078,11 +2711,14 @@ components:
             minimum: 18.0
           - type: 'null'
           title: Edad
-          description: Edad verificada por el KYC simulado (default 24)
+          description: 'Solo compatibilidad S3: edad de la identidad de demo (default
+            24)'
           examples:
           - 24
       type: object
       title: KycIn
+      description: KYC verificable (S4). Sin `cedula` se usa una identidad de demo
+        limpia (compatibilidad S3).
     KycOut:
       properties:
         usuario_id:
@@ -2090,19 +2726,66 @@ components:
           title: Usuario Id
         kyc:
           type: string
+          enum:
+          - PENDIENTE
+          - APROBADO
+          - REVISION_MANUAL
+          - RECHAZADO
           title: Kyc
+        kyc_aprobado:
+          type: boolean
+          title: Kyc Aprobado
+          default: false
+        edad_kyc:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Edad Kyc
+        nivel_riesgo_lcft:
+          anyOf:
+          - type: string
+            enum:
+            - BAJO
+            - MEDIO
+            - ALTO
+          - type: 'null'
+          title: Nivel Riesgo Lcft
+        verificado_contra:
+          items:
+            $ref: '#/components/schemas/Verificacion'
+          type: array
+          title: Verificado Contra
+          default: []
+        recomendado_por:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Recomendado Por
+        decision_por:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Decision Por
+        motivos:
+          items:
+            type: string
+          type: array
+          title: Motivos
+          default: []
         compartido_con_fiduciario:
           type: boolean
           title: Compartido Con Fiduciario
-        edad_kyc:
-          type: integer
-          title: Edad Kyc
+        proximo_cribado:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Proximo Cribado
       type: object
       required:
       - usuario_id
       - kyc
-      - compartido_con_fiduciario
       - edad_kyc
+      - compartido_con_fiduciario
       title: KycOut
     Leccion:
       properties:
@@ -2133,6 +2816,41 @@ components:
       - titulo
       - texto
       title: Leccion
+    MetricasAmlOut:
+      properties:
+        modelo:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Modelo
+        modelo_disponible:
+          type: boolean
+          title: Modelo Disponible
+        operaciones_evaluadas:
+          type: integer
+          title: Operaciones Evaluadas
+        alertas_por_estado:
+          additionalProperties:
+            type: integer
+          type: object
+          title: Alertas Por Estado
+        alertas_por_1000_operaciones:
+          type: number
+          title: Alertas Por 1000 Operaciones
+        umbrales:
+          additionalProperties: true
+          type: object
+          title: Umbrales
+      type: object
+      required:
+      - modelo
+      - modelo_disponible
+      - operaciones_evaluadas
+      - alertas_por_estado
+      - alertas_por_1000_operaciones
+      - umbrales
+      title: MetricasAmlOut
     PerfilOut:
       properties:
         perfil:
@@ -2245,6 +2963,25 @@ components:
       - leccion
       - motor
       title: PerfilOut
+    PoliticaOut:
+      properties:
+        version:
+          type: string
+          title: Version
+        vigente_desde:
+          type: string
+          title: Vigente Desde
+        resumen:
+          items:
+            type: string
+          type: array
+          title: Resumen
+      type: object
+      required:
+      - version
+      - vigente_desde
+      - resumen
+      title: PoliticaOut
     PortafolioOut:
       properties:
         usuario_id:
@@ -2358,6 +3095,29 @@ components:
       - total_7d_usd
       - nota
       title: PronosticoOut
+    RectificacionIn:
+      properties:
+        nombre:
+          anyOf:
+          - type: string
+            maxLength: 80
+            minLength: 2
+          - type: 'null'
+          title: Nombre
+          examples:
+          - María P. (dato sintético)
+        email:
+          anyOf:
+          - type: string
+            pattern: ^[^@\s]+@[^@\s]+\.[^@\s]+$
+          - type: 'null'
+          title: Email
+          examples:
+          - maria.p@example.com
+      type: object
+      title: RectificacionIn
+      description: Derecho de rectificación (art. 28). La cédula y la fecha de nacimiento
+        requieren un nuevo KYC.
     RegistroIn:
       properties:
         nombre:
@@ -2377,6 +3137,105 @@ components:
       - nombre
       - email
       title: RegistroIn
+    ReporteOut:
+      properties:
+        reporte_id:
+          type: string
+          title: Reporte Id
+        estado:
+          type: string
+          title: Estado
+        destinatario:
+          type: string
+          title: Destinatario
+        alerta_id:
+          type: string
+          title: Alerta Id
+        seudonimo:
+          type: string
+          title: Seudonimo
+        hechos:
+          items:
+            type: string
+          type: array
+          title: Hechos
+        tipologias:
+          items:
+            type: string
+          type: array
+          title: Tipologias
+        operaciones:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Operaciones
+        score:
+          type: number
+          title: Score
+        nivel:
+          type: string
+          title: Nivel
+        analista:
+          type: string
+          title: Analista
+        motivo_analista:
+          type: string
+          title: Motivo Analista
+        decidido_en:
+          type: string
+          title: Decidido En
+        hash_reporte:
+          type: string
+          title: Hash Reporte
+        aviso:
+          type: string
+          title: Aviso
+      type: object
+      required:
+      - reporte_id
+      - estado
+      - destinatario
+      - alerta_id
+      - seudonimo
+      - hechos
+      - tipologias
+      - operaciones
+      - score
+      - nivel
+      - analista
+      - motivo_analista
+      - decidido_en
+      - hash_reporte
+      - aviso
+      title: ReporteOut
+    RescreeningOut:
+      properties:
+        usuarios_revisados:
+          type: integer
+          title: Usuarios Revisados
+        nuevas_coincidencias:
+          type: integer
+          title: Nuevas Coincidencias
+        pasaron_a_revision:
+          items:
+            type: string
+          type: array
+          title: Pasaron A Revision
+        fecha:
+          type: string
+          title: Fecha
+        version_listas:
+          type: integer
+          title: Version Listas
+      type: object
+      required:
+      - usuarios_revisados
+      - nuevas_coincidencias
+      - pasaron_a_revision
+      - fecha
+      - version_listas
+      title: RescreeningOut
     RespuestaPasarela:
       properties:
         status:
@@ -2631,6 +3490,19 @@ components:
       - dependientes
       - quiz_aciertos
       title: Tanda2In
+    TipologiaOut:
+      properties:
+        codigo:
+          type: string
+          title: Codigo
+        descripcion:
+          type: string
+          title: Descripcion
+      type: object
+      required:
+      - codigo
+      - descripcion
+      title: TipologiaOut
     TokenIn:
       properties:
         pan:
@@ -2706,6 +3578,24 @@ components:
       - msg
       - type
       title: ValidationError
+    Verificacion:
+      properties:
+        fuente:
+          type: string
+          title: Fuente
+        resultado:
+          type: string
+          title: Resultado
+        puntaje:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Puntaje
+      type: object
+      required:
+      - fuente
+      - resultado
+      title: Verificacion
   securitySchemes:
     HTTPBearer:
       type: http
@@ -2714,7 +3604,8 @@ components:
       scheme: bearer
 tags:
 - name: Usuarios
-  description: Registro, KYC simulado y contrato de adhesión por fideicomiso
+  description: Registro, KYC verificable (SAIME, biometría, ONU/OFAC/PEP) y contrato
+    de adhesión por fideicomiso
 - name: Fideicomisos
   description: Catálogo del banco etiquetado por idoneidad
 - name: Perfil y tutor
@@ -2724,7 +3615,11 @@ tags:
 - name: IA predictiva
   description: Riesgo de abandono (solo sugiere) y pronóstico de flujos
 - name: Privacidad
-  description: Consentimiento, habeas data (art. 28) e informes agregados Oro
+  description: 'Consentimiento, habeas data (art. 28: acceso, rectificación, exportación,
+    supresión) e informes agregados Oro'
+- name: Cumplimiento
+  description: 'RegTech: alertas AML con IA para el oficial de cumplimiento, reportes
+    y decisiones humanas de KYC'
 - name: Operaciones
   description: Cierre del día (conciliación por fideicomiso), batch, KMS y auditoría
 - name: Banco fiduciario simulado
