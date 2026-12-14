@@ -4,7 +4,7 @@ pydantic>=2.14.4
 cryptography>=43.0   # AES-256-GCM en app/core/seguridad_datos.py (S3)
 pyyaml>=6.0.4
 matplotlib>=3.11.2
-pytest>=8.0
+pytest>=9.2.0
 # Baseline de IA (ia/)
 numpy>=2.1
 pandas>=2.2.3
