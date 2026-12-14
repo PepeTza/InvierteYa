@@ -6,7 +6,7 @@ pyyaml>=6.0.4
 matplotlib>=3.11.2
 pytest>=8.0
 # Baseline de IA (ia/)
-numpy>=2.1
+numpy>=2.5.5
 pandas>=2.2.3
 scikit-learn>=1.9.1,<1.10   # los ia/*.joblib se entrenaron con 1.9.x: no cargan en 1.10 (ver docs/ia/GOBERNANZA_IA.md §6)
 joblib>=1.6.0
