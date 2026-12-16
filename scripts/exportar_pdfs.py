@@ -39,7 +39,7 @@ ENTREGABLES = {
                       ["docs/operacion/PLAN_OPERACION.md"], "portrait"),
     "Viabilidad": ("Viabilidad y plan de escalamiento", "Ingresos, costos citados, 12 meses y punto de equilibrio",
                    ["docs/negocio/VIABILIDAD.md"], "portrait"),
-    "Guion": ("Guion de exposición y defensa", "15 min + 10 min de preguntas, con roles rotados",
+    "Guion": ("Guion de exposición y defensa", "30 min: 16 min Pitch + 10 min Demo + 4 min Aprendizajes (4 turnos secuenciales)",
               ["docs/equipo/GUION_S4.md"], "portrait"),
     "Bitacora": ("Bitácora de uso de IA y análisis ético", "Consolidada de las sesiones 2 a 4 (la S1 va como anexo)",
                  ["docs/equipo/BITACORA_IA_CONSOLIDADA.md", "docs/equipo/BITACORA_IA_S4.md",

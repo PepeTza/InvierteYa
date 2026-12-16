@@ -12,325 +12,400 @@
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: "Lato", "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: var(--tinta); background: #ccc; }
   .l { width: 1280px; height: 720px; background: var(--blanco); position: relative; overflow: hidden;
-       padding: 56px 72px 60px; page-break-after: always; break-after: page; display: flex; flex-direction: column; }
+       padding: 50px 72px 58px; page-break-after: always; break-after: page; display: flex; flex-direction: column; }
   .l:last-child { page-break-after: auto; break-after: auto; }
-  h1 { font-size: 40px; font-weight: 800; color: var(--verde); letter-spacing: -0.5px; margin-bottom: 8px; }
-  .sub { font-size: 21px; color: var(--gris); margin-bottom: 28px; }
-  .pie { position: absolute; left: 72px; right: 72px; bottom: 22px; display: flex; justify-content: space-between;
+  .fase { font-size: 13px; font-weight: 800; letter-spacing: 0.9px; text-transform: uppercase; color: var(--verde2); margin-bottom: 6px; }
+  h1 { font-size: 38px; font-weight: 800; color: var(--verde); letter-spacing: -0.5px; margin-bottom: 6px; }
+  .sub { font-size: 20px; color: var(--gris); margin-bottom: 22px; }
+  .pie { position: absolute; left: 72px; right: 72px; bottom: 20px; display: flex; justify-content: space-between;
          font-size: 13px; color: #8a9a94; }
   .sim { color: var(--rojo); font-weight: 700; }
-  .grid { display: grid; gap: 22px; flex: 0 0 auto; }
+  .grid { display: grid; gap: 20px; flex: 0 0 auto; }
   .g2 { grid-template-columns: 1fr 1fr; } .g3 { grid-template-columns: repeat(3, 1fr); } .g4 { grid-template-columns: repeat(4, 1fr); }
-  .card { background: var(--claro); border-radius: 18px; padding: 24px 26px; }
+  .card { background: var(--claro); border-radius: 16px; padding: 20px 24px; }
   .card.osc { background: var(--verde); color: var(--blanco); }
-  .card h3 { font-size: 23px; color: var(--verde); margin-bottom: 10px; }
+  .card h3 { font-size: 21px; color: var(--verde); margin-bottom: 8px; }
   .card.osc h3 { color: var(--oro); }
-  .card p, .card li { font-size: 19px; line-height: 1.45; }
-  .card ul { padding-left: 20px; } .card li { margin-bottom: 6px; }
-  .num { font-size: 50px; font-weight: 800; color: var(--verde); line-height: 1.05; }
+  .card p, .card li { font-size: 17.5px; line-height: 1.42; }
+  .card ul { padding-left: 20px; } .card li { margin-bottom: 5px; }
+  .num { font-size: 46px; font-weight: 800; color: var(--verde); line-height: 1.05; }
   .card.osc .num { color: var(--oro); }
-  .et { font-size: 16.5px; font-weight: 700; color: var(--verde2); margin-top: 6px; }
+  .et { font-size: 15.5px; font-weight: 700; color: var(--verde2); margin-top: 5px; }
   .card.osc .et { color: #cfe3da; }
-  .nota { font-size: 18.5px; color: var(--tinta); margin-top: 18px; line-height: 1.5; }
+  .nota { font-size: 17px; color: var(--tinta); margin-top: 14px; line-height: 1.45; }
   .nota b { color: var(--verde2); }
-  table { width: 100%; border-collapse: collapse; font-size: 17.5px; }
-  th { text-align: left; background: var(--verde); color: var(--blanco); padding: 10px 12px; font-weight: 700; }
-  td { padding: 9px 12px; border-bottom: 1px solid #d5e2db; vertical-align: top; line-height: 1.35; }
+  table { width: 100%; border-collapse: collapse; font-size: 16px; }
+  th { text-align: left; background: var(--verde); color: var(--blanco); padding: 8px 11px; font-weight: 700; }
+  td { padding: 7.5px 11px; border-bottom: 1px solid #d5e2db; vertical-align: top; line-height: 1.32; }
   tr:nth-child(even) td { background: #f4f8f6; }
   .ok { color: #1d7a4f; font-weight: 800; } .parc { color: #b8860b; font-weight: 800; } .pend { color: var(--rojo); font-weight: 800; }
   .portada { background: var(--verde); color: var(--blanco); justify-content: center; }
-  .portada h1 { color: var(--blanco); font-size: 84px; }
-  .portada .oro { color: var(--oro); font-size: 32px; font-weight: 600; margin: 6px 0 30px; }
-  .portada .equipo { font-size: 19px; color: #cfe3da; line-height: 1.7; }
-  .moneda { position: absolute; right: 90px; top: 70px; width: 120px; height: 120px; border-radius: 50%;
-            background: var(--oro); color: var(--verde); font-size: 58px; font-weight: 800; display: flex;
+  .portada .fase { color: var(--oro); }
+  .portada h1 { color: var(--blanco); font-size: 72px; margin-bottom: 4px; }
+  .portada .oro { color: var(--oro); font-size: 28px; font-weight: 600; margin: 4px 0 22px; }
+  .portada .equipo { font-size: 17.5px; color: #cfe3da; line-height: 1.6; margin-bottom: 24px; }
+  .portada .card { background: rgba(255,255,255,0.09); border: 1px solid rgba(255,255,255,0.16); color: var(--blanco); }
+  .portada .card .num { color: var(--oro); font-size: 40px; }
+  .portada .card .et { color: #ffffff; }
+  .portada .card p { color: #cfe3da; font-size: 15.5px; margin-top: 6px; }
+  .moneda { position: absolute; right: 86px; top: 58px; width: 108px; height: 108px; border-radius: 50%;
+            background: var(--oro); color: var(--verde); font-size: 54px; font-weight: 800; display: flex;
             align-items: center; justify-content: center; }
-  .flujo { display: flex; gap: 12px; align-items: stretch; margin: 8px 0 24px; }
-  .paso { flex: 1; background: var(--claro); border-radius: 14px; padding: 20px 14px; text-align: center; font-size: 17.5px; line-height: 1.35; }
-  .paso b { display: block; color: var(--verde); font-size: 19px; margin-bottom: 4px; }
+  .flujo { display: flex; gap: 10px; align-items: stretch; margin: 6px 0 18px; }
+  .paso { flex: 1; background: var(--claro); border-radius: 13px; padding: 14px 12px; text-align: center; font-size: 16px; line-height: 1.32; }
+  .paso b { display: block; color: var(--verde); font-size: 17.5px; margin-bottom: 4px; }
   .paso.clave { background: var(--verde); color: var(--blanco); } .paso.clave b { color: var(--oro); }
-  .flecha { align-self: center; color: var(--oro); font-size: 26px; font-weight: 800; }
-  .barra { height: 16px; border-radius: 8px; background: var(--verde); }
-  .fila-b { display: flex; align-items: center; gap: 14px; margin: 12px 0; font-size: 18px; }
-  .fila-b span:first-child { width: 230px; } .fila-b .v { width: 90px; text-align: right; font-weight: 800; }
-  .chip { display: inline-block; background: var(--oro); color: var(--verde); font-weight: 800; border-radius: 999px; padding: 4px 14px; font-size: 15px; }
+  .flecha { align-self: center; color: var(--oro); font-size: 24px; font-weight: 800; }
+  .barra { height: 15px; border-radius: 8px; background: var(--verde); }
+  .fila-b { display: flex; align-items: center; gap: 12px; margin: 10px 0; font-size: 16.5px; }
+  .fila-b span:first-child { width: 220px; } .fila-b .v { width: 86px; text-align: right; font-weight: 800; }
+  .chip { display: inline-block; background: var(--oro); color: var(--verde); font-weight: 800; border-radius: 999px; padding: 4px 13px; font-size: 14.5px; }
   .cierre { background: var(--verde); color: var(--blanco); }
+  .cierre .fase { color: var(--oro); }
   .cierre h1 { color: var(--blanco); }
-  .cierre .card p { color: var(--tinta); }
-  .frase { font-size: 30px; font-style: italic; color: var(--oro); margin-top: auto; margin-bottom: 30px; }
+  .cierre .sub { color: #cfe3da; }
+  .cierre .card p, .cierre .card li { color: var(--tinta); }
+  .frase { font-size: 27px; font-style: italic; color: var(--oro); margin-top: auto; margin-bottom: 26px; }
+  .compact td, .compact th { padding: 5.5px 9px; font-size: 14.5px; }
 </style>
 </head>
 <body>
 
-<!-- L1 Portada -->
+<!-- ==================== FASE 1A · MINUTOS 00:00 A 06:00 (L1–L5) ==================== -->
+
+<!-- L1 Portada + Contexto y Problema -->
 <section class="l portada">
   <div class="moneda">$</div>
+  <div class="fase">Fase 1A · 00:00–02:00 · Contexto y propuesta de valor</div>
   <h1>InvierteYa</h1>
   <div class="oro">Invertir desde $5 en fideicomisos regulados, con una IA que enseña y protege</div>
-  <div class="equipo">Equipo D · Sesión 4 · Producto final, cumplimiento y pitch<br>
-    Ronald Gómez · David Crespo · Jesús Sayago · Daniel Haro</div>
-  <div class="pie" style="color:#9fc0b3"><span>Simulados: pasarela, banco fiduciario, proveedor KYC, SAIME y listas ONU/OFAC/PEP · Datos 100% sintéticos</span><span>1</span></div>
-</section>
-
-<!-- L2 Problema -->
-<section class="l">
-  <h1>El problema: ahorrar en dólares no es invertir</h1>
-  <div class="sub">Quien ahorra poco no tiene por dónde empezar ni en quién confiar</div>
+  <div class="equipo">Equipo D · Evaluación Final (Sesión 4) · Ronald Gómez · David Crespo · Jesús Sayago · Daniel Haro</div>
   <div class="grid g3">
-    <div class="card"><div class="num">$5</div><div class="et">Lo mínimo para empezar</div><p style="margin-top:10px">Los productos de inversión piden montos y trámites que excluyen al pequeño ahorrista.</p></div>
-    <div class="card"><div class="num">12.870</div><div class="et">Usuarios en el mercado obtenible (SOM)</div><p style="margin-top:10px">Ahorristas digitales que pueden apartar unos $20 al mes.</p></div>
-    <div class="card osc"><div class="num">$3,09 M</div><div class="et">En aportes al año con el SOM</div><p style="margin-top:10px">Es dinero de los usuarios que va al fideicomiso. <b style="color:var(--oro)">No es nuestro ingreso</b> (lámina 14).</p></div>
+    <div class="card"><div class="num">$5</div><div class="et">Mínimo para empezar</div><p>Ahorrar en efectivo no rinde; los productos tradicionales excluyen al pequeño ahorrista por montos y trámites.</p></div>
+    <div class="card"><div class="num">12.870</div><div class="et">Usuarios SOM (unificado S1→S4)</div><p>Ahorristas digitales que apartan ~$20/mes mediante pagos digitales locales (Pago Móvil P2C y tarjeta).</p></div>
+    <div class="card"><div class="num">$3,09 M</div><div class="et">Aportes/año con el SOM</div><p>Volumen que entra al fideicomiso del banco. <b style="color:var(--oro)">No es nuestro ingreso</b> (viabilidad en L11).</p></div>
   </div>
-  <div class="nota"><b>Corrección de la S1:</b> unificamos el SOM en 12.870 usuarios × $20 × 12 y dejamos claro que es volumen de aportes.</div>
-  <div class="pie"><span>InvierteYa · Equipo D · Sesión 4</span><span>2</span></div>
+  <div class="pie" style="color:#9fc0b3"><span>Simulados: pasarela, banco fiduciario, proveedor KYC, SAIME y listas ONU/OFAC/PEP · Datos 100% sintéticos</span><span>1 / 15</span></div>
 </section>
 
-<!-- L3 Evolución -->
+<!-- L2 Tendencias de pago y Solución (Fase 1) -->
 <section class="l">
-  <h1>Evolución S1 → S4: lo que nos pidieron, resuelto</h1>
-  <div class="sub">Cada observación tiene un cambio y una evidencia en el repositorio</div>
-  <table>
-    <tr><th style="width:30%">Observación</th><th>Qué cambió</th><th style="width:24%">Evidencia</th></tr>
-    <tr><td><b>S3:</b> "Las comprobaciones de seguridad tienen que ser regulares"</td><td>Controles <b>diarios</b> (SAST, SCA, secretos, bitácora, llaves, re-cribado, drift) y DAST semanal, aunque nadie toque el código. Issue automático si algo falla</td><td>GitHub Actions · calendario de controles</td></tr>
-    <tr><td><b>S3:</b> "¿Contra quién confirmamos el KYC?"</td><td>Contra <b>SAIME, biometría, ONU, OFAC y PEP</b>. <b>Decide el banco</b>, que es el sujeto obligado</td><td>RT-01 a RT-07 · pantalla KYC</td></tr>
-    <tr><td><b>S3:</b> "Revisar el habeas data"</td><td><b>Token por usuario</b> (corrige un BOLA), centro de privacidad, retención de 10 años, quién consultó tus datos</td><td>AU-01 a AU-06 · RT-18 a RT-24</td></tr>
-    <tr><td><b>S1:</b> SOM y comisiones sin validar</td><td>SOM unificado; comisiones contra el tarifario del BCV; C4 y actores actualizados</td><td>Viabilidad · respuesta al feedback</td></tr>
-    <tr><td><b>S2:</b> catálogo, IA predictiva, ingresos vs. gastos</td><td>5 fideicomisos, 4 modelos de IA con monitoreo, modelo financiero reproducible</td><td>Model Card v3 · <code>scripts/viabilidad.py</code></td></tr>
-  </table>
-  <div class="pie"><span>InvierteYa · Equipo D · Sesión 4</span><span>3</span></div>
-</section>
-
-<!-- L4 Solución -->
-<section class="l">
-  <h1>La solución: el dinero nunca pasa por InvierteYa</h1>
-  <div class="sub">Fase 1: somos el proveedor tecnológico de un banco fiduciario</div>
+  <div class="fase">Fase 1A · 00:00–02:00 · Contexto y propuesta de valor</div>
+  <h1>Tendencias de pago y solución: el dinero nunca pasa por InvierteYa</h1>
+  <div class="sub">Fase 1: proveedor tecnológico de un banco fiduciario, priorizando Pago Móvil P2C</div>
   <div class="flujo">
     <div class="paso"><b>Usuario</b>Se registra, verifica su identidad y aporta desde $5</div><div class="flecha">→</div>
-    <div class="paso"><b>Pasarela aliada</b>Certificada PCI. El número de tarjeta nunca nos llega</div><div class="flecha">→</div>
-    <div class="paso clave"><b>Fideicomiso del banco</b>El dinero entra aquí. El banco aprueba cada lote</div><div class="flecha">→</div>
+    <div class="paso"><b>Pasarela aliada PCI</b>Pago Móvil P2C (por defecto) o tarjeta. El PAN nunca nos llega</div><div class="flecha">→</div>
+    <div class="paso clave"><b>Fideicomiso del banco</b>El dinero entra directo aquí. El banco aprueba cada lote</div><div class="flecha">→</div>
     <div class="paso"><b>Casa de bolsa y CVV</b>Compran y custodian los títulos</div>
   </div>
   <div class="grid g3">
-    <div class="card"><h3>La IA enseña</h3><p>Tutor en cada paso y perfil explicado: qué respuesta lo cambiaría.</p></div>
-    <div class="card"><h3>La IA protege</h3><p>Perfil prudente, KYC y AML que priorizan la revisión humana. Nunca decide sola.</p></div>
-    <div class="card"><h3>La IA anticipa</h3><p>Riesgo de abandono del ahorro y pronóstico de flujos para el banco.</p></div>
+    <div class="card"><h3>La IA enseña</h3><p>Tutor financiero en cada paso y perfil explicado con contrafactuales: qué respuesta lo cambiaría.</p></div>
+    <div class="card"><h3>La IA protege</h3><p>Perfil prudente, KYC contra 5 fuentes y monitoreo AML que priorizan revisión humana. Nunca decide sola.</p></div>
+    <div class="card"><h3>La IA anticipa</h3><p>Riesgo de abandono del ahorro (recordatorio con consentimiento) y pronóstico de flujos para el banco.</p></div>
   </div>
-  <div class="pie"><span>InvierteYa · Equipo D · Sesión 4</span><span>4</span></div>
+  <div class="nota"><b>Por qué esta arquitectura:</b> evita bóveda propia, reduce el alcance PCI a <b>SAQ A</b> y respeta la reserva bancaria del fideicomiso (Res. 083.12).</div>
+  <div class="pie"><span>InvierteYa · Equipo D · Fase 1A (Legal y Sandbox)</span><span>2 / 15</span></div>
 </section>
 
-<!-- L5 Demo -->
+<!-- L3 Matriz Legal: PCI-DSS v4.0.1 y Seguridad Continua -->
 <section class="l">
-  <h1>Demo: el recorrido de María</h1>
-  <div class="sub">App React + API FastAPI reales · terceros simulados · datos sintéticos</div>
-  <div class="flujo">
-    <div class="paso"><b>1 · Registro</b>Recibe su propio token</div><div class="flecha">→</div>
-    <div class="paso clave"><b>2 · KYC</b>Es PEP: queda en revisión</div><div class="flecha">→</div>
-    <div class="paso"><b>3 · Oficial del banco</b>Aprueba con un motivo</div><div class="flecha">→</div>
-    <div class="paso"><b>4 · Aporte</b>$40 con desglose de comisiones</div>
-  </div>
-  <div class="flujo">
-    <div class="paso"><b>5 · Retiro</b>$10, liquida en T+3 hábiles</div><div class="flecha">→</div>
-    <div class="paso"><b>6 · Privacidad</b>Ve, corrige, descarga o borra sus datos</div><div class="flecha">→</div>
-    <div class="paso clave"><b>7 · Alerta AML</b>La IA marca, el oficial decide</div><div class="flecha">→</div>
-    <div class="paso"><b>8 · Reporte</b>Borrador para el banco, que lo envía a la UNIF</div>
-  </div>
-  <div class="nota"><b>Lo que María nunca ve:</b> las alertas AML. La ley prohíbe avisar al investigado (Res. SUDEBAN 010.25, art. 111).</div>
-  <div class="pie"><span>InvierteYa · Equipo D · Sesión 4 · <span class="sim">Video de respaldo disponible</span></span><span>5</span></div>
-</section>
-
-<!-- L6 Seguridad continua -->
-<section class="l">
-  <h1>Seguridad continua: todos los días, no solo al cambiar</h1>
-  <div class="sub">Respuesta a la observación S3-1 · <code>seguridad-programada.yml</code></div>
-  <div class="grid g2">
-    <div class="card osc"><h3>Automático</h3><ul>
-      <li><b>Diario:</b> SAST (Bandit), SCA (pip-audit, npm audit) y secretos (Gitleaks)</li>
-      <li><b>Diario:</b> integridad de la bitácora SHA-256, llaves de más de 90 días, re-cribado ONU/OFAC/PEP, modelo AML y drift de los modelos</li>
-      <li><b>Semanal:</b> DAST con OWASP ZAP y Dependabot</li>
-      <li>Si algo falla: <b>issue automático</b></li></ul></div>
-    <div class="card"><h3>Humano y periódico</h3><ul>
-      <li>Diario: revisar issues y la cola AML</li>
-      <li>Semanal: accesos de operadores a datos personales</li>
-      <li>Semestral: reglas de red y permisos</li>
-      <li>Trimestral: escaneo ASV y prueba de restauración</li>
-      <li>Anual: <i>pentest</i>, simulacro de incidentes y SAQ A</li></ul></div>
-  </div>
-  <div class="nota"><b>Evidencia:</b> corrida en <code>main</code> el 13-dic-2026, 5 de 5 jobs en verde · 118 pruebas automatizadas.</div>
-  <div class="pie"><span>InvierteYa · Equipo D · Sesión 4</span><span>6</span></div>
-</section>
-
-<!-- L7 PCI -->
-<section class="l">
-  <h1>PCI-DSS v4.0.1: alcance SAQ A</h1>
-  <div class="sub">El número de tarjeta se captura en la pasarela y nunca toca nuestros sistemas (CP-04)</div>
-  <table>
-    <tr><th style="width:8%">Req.</th><th style="width:26%">Tema</th><th>Cómo lo cumplimos</th><th style="width:12%">Estado</th></tr>
-    <tr><td>3 · 4</td><td>Datos almacenados y en tránsito</td><td>Sin PAN. AES-256-GCM + KMS para datos personales; TLS y HSTS</td><td class="ok">Hecho</td></tr>
-    <tr><td>6</td><td>Software seguro</td><td>SAST y SCA diarios, Dependabot, parches críticos en ≤ 1 mes</td><td class="ok">Hecho</td></tr>
-    <tr><td>7 · 8</td><td>Acceso y autenticación</td><td>Token por usuario (solo su hash); operador separado y auditado</td><td class="parc">MFA pendiente</td></tr>
-    <tr><td>10</td><td>Registro y monitoreo</td><td>Bitácora con IP encadenada SHA-256, verificada a diario</td><td class="ok">Hecho</td></tr>
-    <tr><td>11</td><td>Pruebas de seguridad</td><td>ZAP semanal (PCI pide trimestral) y Gitleaks diario</td><td class="parc">ASV y pentest</td></tr>
-    <tr><td>12</td><td>Políticas y terceros</td><td>Calendario de controles, runbooks, AOC de la pasarela</td><td class="parc">Parcial</td></tr>
-    <tr><td>1 · 2 · 5 · 9</td><td>Red, configuración, malware, físico</td><td>Nube con VPC y zonas privadas; lo físico lo cubre el proveedor</td><td class="pend">Producción</td></tr>
+  <div class="fase">Fase 1A · 02:00–04:00 · Matriz legal (PCI-DSS 4.0 y seguridad continua)</div>
+  <h1>PCI-DSS v4.0.1 (SAQ A) y seguridad continua diaria</h1>
+  <div class="sub">El PAN nunca toca nuestros sistemas (CP-04) · Controles programados todos los días (<code>seguridad-programada.yml</code>)</div>
+  <table class="compact">
+    <tr><th style="width:10%">Req. PCI</th><th style="width:24%">Control clave</th><th>Evidencia verificable en el repositorio</th><th style="width:14%">Estado</th></tr>
+    <tr><td><b>3 · 4</b></td><td>Datos almacenados y tránsito</td><td>Sin PAN. AES-256-GCM + KMS para datos personales; TLS y HSTS</td><td class="ok">Hecho</td></tr>
+    <tr><td><b>6</b></td><td>Software seguro (S3-1)</td><td><b>Diario:</b> SAST (Bandit), SCA (pip/npm), Gitleaks; Dependabot semanal; parches ≤ 1 mes</td><td class="ok">Hecho</td></tr>
+    <tr><td><b>7 · 8</b></td><td>Acceso y autenticación</td><td>Token por usuario (solo hash, corrige BOLA); operador separado y auditado</td><td class="parc">MFA pendiente</td></tr>
+    <tr><td><b>10</b></td><td>Registro y monitoreo</td><td>Bitácora con IP encadenada SHA-256, verificada <b>a diario</b> + issue automático si falla</td><td class="ok">Hecho</td></tr>
+    <tr><td><b>11</b></td><td>Pruebas de seguridad</td><td>OWASP ZAP <b>semanal</b> (PCI pide trimestral), llaves &gt; 90 días y drift diarios</td><td class="parc">ASV / pentest</td></tr>
+    <tr><td><b>12</b></td><td>Políticas y terceros</td><td>Calendario formal de controles, 7 runbooks, AOC de la pasarela</td><td class="parc">Parcial</td></tr>
+    <tr><td><b>1·2·5·9</b></td><td>Red, config, malware, físico</td><td>Nube AWS con VPC privada y Multi-AZ; control físico cubierto por proveedor</td><td class="pend">Producción</td></tr>
   </table>
-  <div class="nota">Cada fila enlaza a su prueba, job o archivo en <code>docs/cumplimiento/MATRIZ_CUMPLIMIENTO.md</code>.</div>
-  <div class="pie"><span>InvierteYa · Equipo D · Sesión 4</span><span>7</span></div>
+  <div class="nota"><b>Evidencia continua:</b> corrida programada en <code>main</code> (13-dic-2026), 5/5 jobs en verde · 118 pruebas · Matriz completa (Req. 1–12) en anexo.</div>
+  <div class="pie"><span>InvierteYa · Equipo D · Fase 1A (Legal y Sandbox)</span><span>3 / 15</span></div>
 </section>
 
-<!-- L8 SUDEBAN -->
+<!-- L4 Marco SUDEBAN y Habeas Data -->
 <section class="l">
-  <h1>SUDEBAN y habeas data, verificados en la fuente</h1>
-  <div class="sub">Res. 010.25 leída en su texto oficial (G.O. 43.098)</div>
+  <div class="fase">Fase 1A · 02:00–04:00 · Matriz legal (SUDEBAN y habeas data)</div>
+  <h1>Normativa SUDEBAN y habeas data, verificados en la fuente</h1>
+  <div class="sub">Res. 010.25 contrastada en su texto oficial (G.O. 43.098) y protección de datos en autoservicio</div>
   <div class="grid g2">
-    <div class="card"><h3>Res. 010.25 · LC/FT/FPADM</h3><ul>
-      <li><b>Art. 61</b> Conozca al cliente de su cliente → expediente KYC para el banco</li>
-      <li><b>Art. 34.4.9</b> Resoluciones de la ONU → cribado y re-cribado diario</li>
-      <li><b>Art. 65</b> Conservar <b>10 años</b> → tabla de retención</li>
-      <li><b>Art. 108</b> RAS a la UNIF → lo envía el banco</li>
-      <li><b>Art. 111</b> No revelar → el usuario no ve alertas</li></ul></div>
-    <div class="card"><h3>Otras normas</h3><ul>
-      <li><b>001.21, art. 24:</b> registro con fecha, hora, IP y usuario</li>
-      <li><b>083.12:</b> fideicomiso; el banco aprueba cada lote</li>
-      <li><b>063.15:</b> comisiones visibles antes de pagar</li>
-      <li><b>CRBV art. 28 y 60:</b> ver, corregir, exportar y borrar los datos, en autoservicio</li>
-      <li>No hay ley especial de datos: la vía es el habeas data (TSJ, sent. 759/2025)</li></ul></div>
+    <div class="card"><h3>Res. SUDEBAN 010.25 · LC/FT/FPADM</h3><ul>
+      <li><b>Art. 61</b> Conozca al cliente de su cliente → expediente KYC para el banco (sujeto obligado)</li>
+      <li><b>Art. 34.4.9</b> Resoluciones de la ONU → cribado inicial y re-cribado diario</li>
+      <li><b>Art. 65</b> Conservar <b>10 años</b> → tabla de retención por categoría</li>
+      <li><b>Art. 108</b> RAS a la UNIF → borrador de InvierteYa; <b>envía el banco</b></li>
+      <li><b>Art. 111</b> No revelar → el usuario nunca ve alertas AML</li></ul></div>
+    <div class="card"><h3>Otras normas y protección de datos</h3><ul>
+      <li><b>Res. 001.21, art. 24:</b> bitácora con fecha, hora, IP y usuario</li>
+      <li><b>Res. 083.12:</b> fideicomiso bancario; el banco aprueba cada lote</li>
+      <li><b>Res. 063.15:</b> desglose de comisiones visible antes de pagar</li>
+      <li><b>CRBV art. 28 y 60:</b> centro de privacidad (ver, corregir, exportar, borrar y ver quién consultó tus datos)</li>
+      <li>Sin ley especial de datos: vía habeas data (TSJ, sent. 759/2025)</li></ul></div>
   </div>
-  <div class="pie"><span>InvierteYa · Equipo D · Sesión 4</span><span>8</span></div>
+  <div class="nota"><b>Anexo listo para Q&amp;A:</b> <code>S4_EquipoD_MatrizCumplimiento.pdf</code> detalla cada requisito PCI/SUDEBAN con enlace a prueba, job o archivo.</div>
+  <div class="pie"><span>InvierteYa · Equipo D · Fase 1A (Legal y Sandbox)</span><span>4 / 15</span></div>
 </section>
 
-<!-- L9 Sandbox -->
+<!-- L5 Sandbox Regulatorio / Piloto Supervisado -->
 <section class="l">
-  <h1>Piloto supervisado: el "sandbox" que sí existe</h1>
+  <div class="fase">Fase 1A · 04:00–06:00 · Propuesta de sandbox regulatorio</div>
+  <h1>Piloto supervisado: el "sandbox" que sí existe en Venezuela</h1>
   <div class="sub">SUDEBAN no tiene una figura formal de sandbox: proponemos un piloto acotado bajo la Res. 001.21</div>
   <div class="grid g4">
     <div class="card osc"><div class="num">6</div><div class="et">meses de piloto</div></div>
     <div class="card"><div class="num">1.000</div><div class="et">usuarios como máximo</div></div>
-    <div class="card"><div class="num">$500</div><div class="et">de aporte al mes por usuario</div></div>
+    <div class="card"><div class="num">$500</div><div class="et">de aporte/mes por usuario</div></div>
     <div class="card"><div class="num">$250k</div><div class="et">de AUM como tope</div></div>
   </div>
-  <div class="grid g3" style="margin-top:20px">
-    <div class="card"><h3>Alcance</h3><p>1 banco fiduciario, 2 fideicomisos de bajo riesgo (Liquidez y Renta Fija USD), solo USD.</p></div>
-    <div class="card"><h3>Al regulador</h3><p>Informes mensuales (operativo, cumplimiento y reclamos) e incidentes graves en 24 h.</p></div>
-    <div class="card"><h3>Salida</h3><p>Éxito: autorización plena. Si no: cierre ordenado con rescate de todas las unidades.</p></div>
+  <div class="grid g3" style="margin-top:18px">
+    <div class="card"><h3>Alcance acotado</h3><p>1 banco fiduciario aliado, 2 fideicomisos de bajo riesgo (Liquidez y Renta Fija USD), solo USD.</p></div>
+    <div class="card"><h3>Reportes al regulador</h3><p>Informes mensuales (operativo, cumplimiento y reclamos) e incidentes graves en ≤ 24 h.</p></div>
+    <div class="card"><h3>Métricas de salida</h3><p>Éxito: SLA ≥ 99,5%, 0 brechas críticas y autorización plena. Falla: cierre ordenado con rescate de 100% de unidades.</p></div>
   </div>
-  <div class="nota"><b>Riesgo abierto:</b> consulta formal a SUNAVAL sobre si el fideicomiso colectivo funciona como una EIC.</div>
-  <div class="pie"><span>InvierteYa · Equipo D · Sesión 4</span><span>9</span></div>
+  <div class="nota"><b>Riesgo abierto declarado:</b> consulta formal a SUNAVAL sobre si el fideicomiso colectivo se encuadra como EIC antes de escalar.</div>
+  <div class="pie"><span>InvierteYa · Equipo D · Hito 06:00: cierre propuesta Sandbox</span><span>5 / 15</span></div>
 </section>
 
-<!-- L10 KYC -->
+<!-- ==================== FASE 1B · MINUTOS 06:00 A 16:00 (L6–L12) ==================== -->
+
+<!-- L6 RegTech: KYC Verificable -->
 <section class="l">
-  <h1>¿Contra quién confirmamos el KYC?</h1>
-  <div class="sub">5 fuentes y 3 resultados posibles. <b>Decide el banco</b>, que es el sujeto obligado</div>
+  <div class="fase">Fase 1B · 06:00–10:00 · RegTech e IA (KYC verificable)</div>
+  <h1>¿Contra quién confirmamos el KYC? 5 fuentes y decide el banco</h1>
+  <div class="sub">Respuesta a S3-2 · El banco fiduciario es el sujeto obligado; InvierteYa aplica KYCC (Res. 010.25, art. 61)</div>
   <div class="flujo">
-    <div class="paso"><b>SAIME</b>La cédula existe y coincide</div>
-    <div class="paso"><b>Biometría</b>Prueba de vida y la selfie coincide</div>
-    <div class="paso"><b>ONU</b>Lista del Consejo de Seguridad</div>
-    <div class="paso"><b>OFAC SDN</b>Sanciones</div>
-    <div class="paso"><b>PEP</b>Personas expuestas políticamente</div>
+    <div class="paso"><b>SAIME</b>Cédula existe y coincide</div>
+    <div class="paso"><b>Biometría</b>Prueba de vida y selfie</div>
+    <div class="paso"><b>ONU</b>Lista Consejo Seguridad</div>
+    <div class="paso"><b>OFAC SDN</b>Lista de sanciones</div>
+    <div class="paso"><b>PEP</b>Personas expuestas</div>
   </div>
   <div class="grid g3">
-    <div class="card"><h3 style="color:#1d7a4f">Aprobado</h3><p>Las 5 fuentes salen limpias: riesgo LC/FT bajo. Puede invertir.</p></div>
-    <div class="card"><h3 style="color:#b8860b">En revisión</h3><p>Es PEP o la selfie es dudosa: riesgo medio. Decide un humano del banco; mientras tanto no puede aportar.</p></div>
-    <div class="card"><h3 style="color:var(--rojo)">Rechazado</h3><p>Coincidencia en ONU u OFAC, cédula que no existe o no coincide, biometría fallida o menor de edad. El usuario no ve el detalle.</p></div>
+    <div class="card"><h3 style="color:#1d7a4f">Aprobado</h3><p>Las 5 fuentes limpias: riesgo LC/FT bajo. El usuario queda habilitado para invertir.</p></div>
+    <div class="card"><h3 style="color:#b8860b">En revisión manual</h3><p>PEP o biometría dudosa: riesgo medio. Decide un oficial humano del banco; bloqueado para aportar hasta revisión.</p></div>
+    <div class="card"><h3 style="color:var(--rojo)">Rechazado</h3><p>Coincidencia ONU/OFAC, cédula inválida, biometría fallida o menor de edad. No se revela el detalle al usuario.</p></div>
   </div>
-  <div class="nota"><b>Re-cribado diario</b> contra listas actualizadas: una coincidencia nueva pasa a revisión y abre una alerta. <span class="sim">Proveedor y listas simulados.</span></div>
-  <div class="pie"><span>InvierteYa · Equipo D · Sesión 4</span><span>10</span></div>
+  <div class="nota"><b>Re-cribado diario automático</b> contra listas actualizadas: cualquier coincidencia nueva pasa a revisión y abre alerta. <span class="sim">Proveedor y listas simulados.</span></div>
+  <div class="pie"><span>InvierteYa · Equipo D · Fase 1B (RegTech y Finanzas)</span><span>6 / 15</span></div>
 </section>
 
-<!-- L11 AML -->
+<!-- L7 RegTech: Monitoreo AML con IA -->
 <section class="l">
+  <div class="fase">Fase 1B · 06:00–10:00 · RegTech e IA (monitoreo AML)</div>
   <h1>AML con IA: la máquina prioriza, el oficial decide</h1>
-  <div class="sub">Reglas explicables + Isolation Forest · aportes <b>y</b> retiros · datos sintéticos con tipologías inyectadas</div>
+  <div class="sub">Reglas explicables + Isolation Forest sobre aportes <b>y</b> retiros · datos sintéticos con tipologías inyectadas</div>
   <div class="grid g4">
     <div class="card osc"><div class="num">0,97</div><div class="et">Recall (meta ≥ 0,80)</div></div>
     <div class="card"><div class="num">2,4%</div><div class="et">Falsos positivos (meta ≤ 5%)</div></div>
     <div class="card"><div class="num">0,985</div><div class="et">AUC combinado</div></div>
-    <div class="card"><div class="num">6,4→0,8%</div><div class="et">FPR en ahorro bajo, tras mitigar el sesgo</div></div>
+    <div class="card"><div class="num">6,4→0,8%</div><div class="et">FPR en ahorro bajo (sesgo mitigado)</div></div>
   </div>
-  <div class="grid g2" style="margin-top:20px">
-    <div class="card"><h3>Lectura honesta</h3><ul>
-      <li>El recall de las reglas es en parte circular: las tipologías las diseñamos nosotros</li>
-      <li>Precisión 0,45: de 100 alertas, ~55 son legítimas. Se acepta porque solo generan una revisión</li>
-      <li>Muestra de prueba pequeña: 37 episodios</li></ul></div>
-    <div class="card"><h3>Decisión humana</h3><ul>
-      <li>Descartar o escalar con un motivo obligatorio</li>
-      <li>Escalar genera el borrador del reporte para el banco</li>
-      <li>Todo queda en la bitácora SHA-256</li></ul></div>
+  <div class="grid g2" style="margin-top:18px">
+    <div class="card"><h3>Lectura honesta del modelo</h3><ul>
+      <li>El recall de las reglas es en parte circular: diseñamos las tipologías (fraccionamiento, velocidad, <i>pass-through</i>, PEP)</li>
+      <li>Precisión 0,45: ~55% de alertas son legítimas; se acepta porque solo abren revisión humana</li>
+      <li>Muestra de prueba acotada: 37 episodios inyectados</li></ul></div>
+    <div class="card"><h3>Supervisión humana obligatoria</h3><ul>
+      <li><b>Nunca bloquea ni reporta en automático</b></li>
+      <li>El oficial descarta o escala con motivo obligatorio</li>
+      <li>Escalar genera borrador de RAS para el banco (UNIF)</li>
+      <li>Cada decisión queda encadenada en SHA-256</li></ul></div>
   </div>
-  <div class="pie"><span>InvierteYa · Equipo D · Sesión 4</span><span>11</span></div>
+  <div class="pie"><span>InvierteYa · Equipo D · Fase 1B (RegTech y Finanzas)</span><span>7 / 15</span></div>
 </section>
 
-<!-- L12 Gobernanza -->
+<!-- L8 Gobernanza de los 4 modelos de IA -->
 <section class="l">
-  <h1>Gobernanza de los 4 modelos</h1>
-  <div class="sub">Cada modelo tiene dueño, explicación, sesgos medidos, supervisión humana y monitoreo diario</div>
-  <table>
+  <div class="fase">Fase 1B · 06:00–10:00 · RegTech e IA (gobernanza)</div>
+  <h1>Gobernanza de los 4 modelos: explicables, vigilados y auditados</h1>
+  <div class="sub">Dueño, visibilidad, sesgos medidos, supervisión humana y monitoreo diario de drift (PSI)</div>
+  <table class="compact">
     <tr><th>Modelo</th><th>Quién ve el resultado</th><th>Supervisión humana</th><th>Riesgo</th></tr>
-    <tr><td><b>Perfil de riesgo</b> (regresión logística)</td><td>Usuario y banco</td><td>Confianza &lt; 60% → asesor; sin fondo de emergencia, nunca Agresivo</td><td class="pend">Alto</td></tr>
-    <tr><td><b>Abandono del ahorro</b> (gradient boosting)</td><td>Usuario, con su consentimiento</td><td>Solo sugiere un recordatorio</td><td class="ok">Bajo</td></tr>
-    <tr><td><b>Pronóstico de flujos</b> (Ridge)</td><td>Banco fiduciario</td><td>El banco ajusta el lote</td><td class="parc">Medio</td></tr>
+    <tr><td><b>Perfil de riesgo</b> (regresión logística)</td><td>Usuario (con explicación) y banco</td><td>Confianza &lt; 60% → asesor; sin fondo de emergencia nunca Agresivo</td><td class="pend">Alto</td></tr>
+    <tr><td><b>Abandono del ahorro</b> (gradient boosting)</td><td>Usuario, con consentimiento explícito</td><td>Solo sugiere un recordatorio educativo</td><td class="ok">Bajo</td></tr>
+    <tr><td><b>Pronóstico de flujos</b> (Ridge)</td><td>Banco fiduciario</td><td>El banco ajusta la propuesta de lote diario</td><td class="parc">Medio</td></tr>
     <tr><td><b>AML</b> (reglas + Isolation Forest)</td><td>Solo el oficial de cumplimiento</td><td>Decide con motivo; nunca bloquea ni reporta solo</td><td class="pend">Alto</td></tr>
   </table>
-  <div class="grid g2" style="margin-top:18px; flex:0">
-    <div class="card"><h3>Monitoreo diario (control C5)</h3><p>Drift por variable con PSI (alerta si &gt; 0,2) y caída de la métrica frente a la línea base. Hoy: <b>4 de 4 estables</b>.</p></div>
-    <div class="card osc"><h3>Regla de oro</h3><p>Ningún modelo se reentrena en automático. Si hay drift, se pasa a reglas y revisa un humano.</p></div>
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card"><h3>Monitoreo diario (control C5)</h3><p>Drift por variable con <b>PSI</b> (alerta si &gt; 0,2) y caída de métrica frente a línea base. Estado actual: <b>4 de 4 estables</b>.</p></div>
+    <div class="card osc"><h3>Regla de oro del ciclo de vida</h3><p>Ningún modelo se reentrena en automático. Si hay drift o fallo, entra respaldo por reglas y revisa un humano.</p></div>
   </div>
-  <div class="pie"><span>InvierteYa · Equipo D · Sesión 4</span><span>12</span></div>
+  <div class="pie"><span>InvierteYa · Equipo D · Fase 1B (RegTech y Finanzas)</span><span>8 / 15</span></div>
 </section>
 
-<!-- L13 Operación -->
+<!-- L9 Plan Operativo: HA, SLA, RPO/RTO -->
 <section class="l">
-  <h1>Operación: alta disponibilidad y continuidad</h1>
-  <div class="sub">2 zonas de disponibilidad · base de datos replicada · respaldos en una segunda región</div>
-  <div class="grid g4" style="flex:0">
+  <div class="fase">Fase 1B · 10:00–13:00 · Plan operativo (HA, SLA, RPO/RTO)</div>
+  <h1>Operación: alta disponibilidad y continuidad del negocio</h1>
+  <div class="sub">AWS Multi-AZ (2 zonas) · PostgreSQL replicado · respaldos cifrados en una segunda región</div>
+  <div class="grid g4">
     <div class="card osc"><div class="num">99,5%</div><div class="et">SLA mensual (3 h 39 min de presupuesto de error)</div></div>
-    <div class="card"><div class="num">≤ 5 min</div><div class="et">Datos que se pueden perder (base de datos)</div></div>
-    <div class="card"><div class="num">≤ 4 h</div><div class="et">Recuperación ante un desastre regional</div></div>
-    <div class="card"><div class="num">0</div><div class="et">Pérdida en la bitácora (inmutable y encadenada)</div></div>
+    <div class="card"><div class="num">≤ 5 min</div><div class="et">RPO · pérdida máxima en BD</div></div>
+    <div class="card"><div class="num">≤ 4 h</div><div class="et">RTO · recuperación regional</div></div>
+    <div class="card"><div class="num">0</div><div class="et">Pérdida en bitácora SHA-256</div></div>
   </div>
-  <div class="grid g2" style="margin-top:20px">
-    <div class="card"><h3>7 runbooks</h3><p>Pasarela caída · descuadre de conciliación · drift · bitácora alterada · credenciales comprometidas · caída de zona o región · incidente de datos.</p></div>
-    <div class="card"><h3>Ya en el MVP</h3><p><code>/salud</code> y <code>/salud/listo</code> (sacan de servicio una réplica dañada), reverso automático, idempotencia, cierre conciliado en 3 niveles y respaldo por reglas si falla la IA.</p></div>
+  <div class="grid g2" style="margin-top:18px">
+    <div class="card"><h3>¿Por qué 99,5% y no 99,9%?</h3><p>Dependemos de terceros críticos (pasarela de pagos y banco fiduciario). Prometemos únicamente el SLA que podemos controlar y defender con evidencia.</p></div>
+    <div class="card"><h3>Recuperación por escenario</h3><ul>
+      <li><b>Caída de 1 zona:</b> conmutación automática en minutos (Fargate + RDS Multi-AZ)</li>
+      <li><b>Desastre regional:</b> restauración desde segunda región en ≤ 4 h con prueba trimestral</li></ul></div>
   </div>
-  <div class="nota"><b>¿Por qué 99,5% y no 99,9%?</b> Dependemos de la pasarela y del banco: prometemos lo que controlamos.</div>
-  <div class="pie"><span>InvierteYa · Equipo D · Sesión 4</span><span>13</span></div>
+  <div class="pie"><span>InvierteYa · Equipo D · Fase 1B (RegTech y Finanzas)</span><span>9 / 15</span></div>
 </section>
 
-<!-- L14 Viabilidad -->
+<!-- L10 Plan Operativo: Observabilidad y Runbooks -->
 <section class="l">
-  <h1>Viabilidad: los números, sin maquillaje</h1>
-  <div class="sub">Modelo reproducible (<code>scripts/viabilidad.py</code>) · precios de AWS y tarifario del BCV citados</div>
+  <div class="fase">Fase 1B · 10:00–13:00 · Plan operativo (observabilidad y runbooks)</div>
+  <h1>Observabilidad y 7 runbooks: controles ya activos en el MVP</h1>
+  <div class="sub">Detección temprana en tiempo real y procedimientos documentados por incidente</div>
+  <div class="grid g2">
+    <div class="card osc"><h3>Ya implementado en el MVP</h3><ul>
+      <li><code>/salud</code> y <code>/salud/listo</code>: sacan de servicio una réplica dañada; devuelve <b>503</b> si falla la cadena SHA-256 (MO-05)</li>
+      <li><b>Idempotencia</b> con <code>Idempotency-Key</code> en aportes y rescates</li>
+      <li><b>Reverso automático</b> si falla la acreditación</li>
+      <li><b>Cierre conciliado en 3 niveles</b> antes de proponer lote</li>
+      <li><b>Respaldo por reglas</b> si un modelo de IA falla</li></ul></div>
+    <div class="card"><h3>7 runbooks operativos</h3><ul>
+      <li>1. Pasarela de pagos caída o degradada</li>
+      <li>2. Descuadre en conciliación de cierre</li>
+      <li>3. Drift de modelos de IA (PSI &gt; 0,2)</li>
+      <li>4. Alteración detectada en bitácora SHA-256</li>
+      <li>5. Credenciales o llaves KMS comprometidas</li>
+      <li>6. Caída de zona o región cloud</li>
+      <li>7. Incidente de seguridad o datos personales</li></ul></div>
+  </div>
+  <div class="nota"><b>Capacidad medida del prototipo:</b> 13,8 TPS (<code>docs/KPIS.md</code>) frente a un pico estimado &lt; 1,2 TPS con todo el SOM (12.870 usuarios).</div>
+  <div class="pie"><span>InvierteYa · Equipo D · Fase 1B (RegTech y Finanzas)</span><span>10 / 15</span></div>
+</section>
+
+<!-- L11 Viabilidad: Ingresos, costos y punto de equilibrio -->
+<section class="l">
+  <div class="fase">Fase 1B · 13:00–16:00 · Viabilidad financiera</div>
+  <h1>Viabilidad: los números reales, sin maquillaje</h1>
+  <div class="sub">Modelo reproducible (<code>scripts/viabilidad.py</code>) · precios AWS y tarifario BCV citados</div>
   <div class="grid g2">
     <div class="card">
-      <h3>Resultado anual (USD)</h3>
-      <div class="fila-b"><span>Año 1 · 5.500 usuarios</span><div class="barra" style="width:205px;background:var(--rojo)"></div><span class="v">−85.754</span></div>
-      <div class="fila-b"><span>Año 2 · 12.870 (SOM)</span><div class="barra" style="width:280px;background:var(--rojo)"></div><span class="v">−116.987</span></div>
-      <div class="fila-b"><span>Año 3 · 19.305</span><div class="barra" style="width:14px;background:var(--rojo)"></div><span class="v">−5.548</span></div>
-      <p style="margin-top:14px"><span class="chip">Equilibrio: mes 31</span> &nbsp; <span class="chip">Capital: ~$210k</span></p>
-      <p style="margin-top:14px; font-size:15px">La nube cuesta ~$202/mes en piloto y ~$354/mes con el SOM (&lt; $0,03/usuario): no es el problema.</p>
+      <h3>Resultado anual proyectado (USD)</h3>
+      <div class="fila-b"><span>Año 1 · 5.500 usuarios</span><div class="barra" style="width:185px;background:var(--rojo)"></div><span class="v">−85.754</span></div>
+      <div class="fila-b"><span>Año 2 · 12.870 (SOM)</span><div class="barra" style="width:250px;background:var(--rojo)"></div><span class="v">−116.987</span></div>
+      <div class="fila-b"><span>Año 3 · 19.305 usuarios</span><div class="barra" style="width:14px;background:var(--rojo)"></div><span class="v">−5.548</span></div>
+      <p style="margin-top:14px"><span class="chip">Equilibrio: mes 31</span> &nbsp; <span class="chip">Capital requerido: ~$210k</span></p>
+      <p style="margin-top:12px; font-size:15.5px"><b>Nube AWS:</b> ~$202/mes en piloto y ~$354/mes con el SOM (&lt; $0,03/usuario). La infraestructura no es el cuello de botella.</p>
     </div>
     <div class="card osc">
-      <h3>Lo que aprendimos</h3><ul>
-      <li>Los $3,09 M son aportes: con el SOM ingresamos ~$48k al año en B2C</li>
-      <li>Con tarjeta el margen es casi cero; el Pago Móvil es rentable si el banco exonera el P2C (tope del BCV: 1,5%)</li>
-      <li>5 fuentes de ingreso; la clave es la <b>originación</b> que paga el banco ($5 por cliente verificado) y el B2B</li>
-      <li>Corrige el "equilibrio en el año 2" de la S3</li></ul>
+      <h3>5 fuentes de ingreso y hallazgo clave</h3><ul>
+      <li><b>Aportes ≠ ingreso:</b> los $3,09 M del SOM generan ~$48k/año en B2C puro (comisión 1% + 40% de gestión)</li>
+      <li><b>Medios de pago:</b> tarjeta tiene margen ≈ 0 (−$0,09/$100); Pago Móvil rinde +$1/$100 <b>si el banco exonera P2C</b> (tope BCV: 1,5%)</li>
+      <li><b>Motor de rentabilidad:</b> originación pagada por el banco ($5/cliente KYC aprobado: $31k en Año 1) + B2B (informes Oro y marca blanca)</li></ul>
     </div>
   </div>
-  <div class="pie"><span>InvierteYa · Equipo D · Sesión 4 · <span class="sim">Proyección con supuestos explícitos</span></span><span>14</span></div>
+  <div class="pie"><span>InvierteYa · Equipo D · <span class="sim">Proyección con supuestos explícitos</span></span><span>11 / 15</span></div>
 </section>
 
-<!-- L15 Cierre -->
-<section class="l cierre">
-  <h1>Lo que pedimos</h1>
-  <div class="grid g3" style="flex:0; margin-top:24px">
-    <div class="card"><div class="num">1</div><div class="et">Banco fiduciario aliado</div><p style="margin-top:8px">Contrato marco con originación y exoneración del P2C.</p></div>
-    <div class="card"><div class="num">$250k</div><div class="et">Capital semilla</div><p style="margin-top:8px">Cubre hasta el mes 31 con margen de seguridad.</p></div>
-    <div class="card"><div class="num">6 meses</div><div class="et">Piloto supervisado</div><p style="margin-top:8px">Con SUDEBAN y la consulta a SUNAVAL resuelta.</p></div>
+<!-- L12 Escalamiento a 12 meses y Pedido al Comité -->
+<section class="l">
+  <div class="fase">Fase 1B · 13:00–16:00 · Plan de escalamiento a 12 meses</div>
+  <h1>Escalamiento a 12 meses y propuesta al comité</h1>
+  <div class="sub">Crecimiento controlado de piloto supervisado a escala operativa (meses 1 a 12)</div>
+  <table class="compact" style="margin-bottom:16px">
+    <tr><th>Hito</th><th>Usuarios activos</th><th>AUM acumulado</th><th>TPS pico / Contenedores</th><th>Costo infra / usuario</th></tr>
+    <tr><td><b>Mes 6 (Fin piloto)</b></td><td>1.000</td><td>$63.921</td><td>&lt; 0,1 TPS · 2 tareas</td><td>$0,20/mes</td></tr>
+    <tr><td><b>Mes 12 (Año 1)</b></td><td>5.500 (43% SOM)</td><td>$442.537</td><td>&lt; 0,5 TPS · 4 tareas</td><td>$0,06/mes</td></tr>
+    <tr><td><b>Año 2 (SOM)</b></td><td>12.870</td><td>$2,42 M</td><td>&lt; 1,2 TPS (cap. 13,8) · 4 tareas</td><td>&lt; $0,03/mes</td></tr>
+  </table>
+  <div class="grid g3">
+    <div class="card osc"><div class="num">1</div><div class="et">Banco fiduciario aliado</div><p style="margin-top:6px">Contrato marco con originación ($5) y exoneración de P2C.</p></div>
+    <div class="card"><div class="num">$250k</div><div class="et">Capital semilla</div><p style="margin-top:6px">Cubre hasta el equilibrio (mes 31) con margen de seguridad.</p></div>
+    <div class="card"><div class="num">6 meses</div><div class="et">Piloto supervisado</div><p style="margin-top:6px">Bajo Res. 001.21, SAQ A firmado, MFA operadores y consulta SUNAVAL.</p></div>
   </div>
-  <p style="margin-top:26px; font-size:19px; color:#cfe3da">Próximos pasos: contrato marco · SAQ A y AOC de la pasarela · MFA para operadores · consulta a SUNAVAL · proveedor KYC real</p>
+  <div class="pie"><span>InvierteYa · Equipo D · Hito 16:00: paso a demostración en vivo</span><span>12 / 15</span></div>
+</section>
+
+<!-- ==================== FASE 2 · MINUTOS 16:00 A 26:00 (L13 + DEMO EN VIVO) ==================== -->
+
+<!-- L13 Producto Final: Cierre de Brechas S1-S3 + Guion de Demo en Vivo -->
+<section class="l">
+  <div class="fase">Fase 2 · 16:00–26:00 · Producto final (10 min: 2m brechas + 5m flujo PCI + 3m RegTech AML)</div>
+  <h1>Producto final: brechas resueltas (S1–S3) y demo en vivo</h1>
+  <div class="sub">App React + API FastAPI reales · terceros simulados · datos 100% sintéticos</div>
+  <table class="compact" style="margin-bottom:14px">
+    <tr><th style="width:22%">Brecha S1–S3 (min 16–18)</th><th>Qué cambió en S4</th><th style="width:24%">Evidencia verificable</th></tr>
+    <tr><td><b>S3-1:</b> Seguridad regular</td><td>SAST/SCA/secretos/bitácora/llaves/drift <b>diarios</b> + ZAP semanal</td><td><code>seguridad-programada.yml</code> (5/5)</td></tr>
+    <tr><td><b>S3-2:</b> ¿Contra quién KYC?</td><td>5 fuentes (SAIME, biometría, ONU, OFAC, PEP) · <b>decide el banco</b></td><td>RT-01..07 · pantalla KYC</td></tr>
+    <tr><td><b>S3-3:</b> Habeas data / BOLA</td><td>Token por usuario (403 a terceros) + Centro de privacidad + 10 años</td><td>AU-01..06 · RT-18..24</td></tr>
+    <tr><td><b>S1–S2:</b> SOM, comisiones, IA</td><td>SOM unificado, tarifario BCV, 5 fideicomisos, 4 modelos con PSI</td><td><code>viabilidad.py</code> · Model Card v3</td></tr>
+  </table>
+  <div class="flujo" style="margin:6px 0 8px">
+    <div class="paso"><b>1 · Registro</b>Token propio (hash)</div><div class="flecha">→</div>
+    <div class="paso clave"><b>2 · KYC (PEP)</b>Queda en revisión</div><div class="flecha">→</div>
+    <div class="paso"><b>3 · Banco aprueba</b>Oficial con motivo</div><div class="flecha">→</div>
+    <div class="paso"><b>4 · Aporte $40</b>Desglose Res. 063.15</div>
+  </div>
+  <div class="flujo" style="margin:6px 0 4px">
+    <div class="paso"><b>5 · Retiro $10</b>Liquidación T+3</div><div class="flecha">→</div>
+    <div class="paso"><b>6 · Privacidad</b>Ver/corregir/exportar</div><div class="flecha">→</div>
+    <div class="paso clave"><b>7 · Alerta AML</b>IA explica · min 23–26</div><div class="flecha">→</div>
+    <div class="paso"><b>8 · Escalar RAS</b>Borrador UNIF (Art. 111)</div>
+  </div>
+  <div class="pie"><span>InvierteYa · Equipo D · Hito 26:00: cierre prueba módulo AML · <span class="sim">Plan B: video / demo_maria.py</span></span><span>13 / 15</span></div>
+</section>
+
+<!-- ==================== FASE 3 · MINUTOS 26:00 A 30:00 (L14–L15) ==================== -->
+
+<!-- L14 Aprendizajes de la Cátedra: Ejes 1 y 2 -->
+<section class="l">
+  <div class="fase">Fase 3 · 26:00–29:00 · Aprendizajes de la Cátedra Fintech (Ejes 1 y 2)</div>
+  <h1>Aprendizajes: Compliance-by-Design e IA gobernada</h1>
+  <div class="sub">Madurez técnica y regulatoria construida desde la Sesión 1 hasta el producto final</div>
+  <div class="grid g2">
+    <div class="card">
+      <h3>1. Compliance-by-Design (1,5 min)</h3>
+      <ul>
+        <li><b>Arquitectura antes que parche:</b> no tocar el dinero del usuario ni el PAN redujo el alcance PCI a SAQ A y encajó el fideicomiso bancario desde el día 1.</li>
+        <li><b>Leer la norma primaria:</b> contrastar la Res. 010.25 en Gaceta Oficial nos llevó a conservar 10 años, separar el RAS del banco y ocultar alertas AML (art. 111).</li>
+        <li><b>Seguridad como rutina:</b> un control que solo corre al hacer push no es cumplimiento; la disciplina diaria automatizada sí.</li>
+        <li><b>Honestidad regulatoria:</b> no inventar un sandbox inexistente ni ocultar la consulta pendiente a SUNAVAL.</li>
+      </ul>
+    </div>
+    <div class="card osc">
+      <h3>2. IA Gobernada y Auditada (1,5 min)</h3>
+      <ul>
+        <li><b>Aceleración con control:</b> la IA nos permitió iterar arquitectura, código y pruebas rápido, pero cada dato se validó contra el código o la fuente primaria.</li>
+        <li><b>Supervisión humana real:</b> en finanzas reguladas ningún modelo bloquea, rechaza ni denuncia solo; siempre hay explicación y decisión humana auditada.</li>
+        <li><b>Medir para corregir sesgos:</b> auditar la FPR por grupo destapó un sesgo contra pequeños ahorristas (6,4% → 0,8%) que habríamos ignorado sin métricas.</li>
+        <li><b>Vigilar en producción:</b> el trabajo del modelo empieza al desplegar (PSI diario y respaldo por reglas).</li>
+      </ul>
+    </div>
+  </div>
+  <div class="pie"><span>InvierteYa · Equipo D · Fase 3 (Aprendizajes de la Cátedra)</span><span>14 / 15</span></div>
+</section>
+
+<!-- L15 Aprendizajes de la Cátedra: Eje 3 + Cierre -->
+<section class="l cierre">
+  <div class="fase">Fase 3 · 29:00–30:00 · Aprendizajes de la Cátedra (Eje 3) y cierre</div>
+  <h1>Visión integral de negocio y cierre</h1>
+  <div class="sub">Conectar innovación en pagos con sostenibilidad financiera real</div>
+  <div class="grid g2" style="margin-top:8px">
+    <div class="card">
+      <h3>3. Visión Integral de Negocio (1,0 min)</h3>
+      <ul>
+        <li><b>Volumen no es ingreso:</b> corregir el SOM de $3,09 M (aportes) a ~$48k B2C transformó nuestro modelo hacia originación bancaria y B2B.</li>
+        <li><b>Los rieles mandan el margen:</b> entender el costo de tarjeta vs. el tope BCV de Pago Móvil P2C (1,5%) definió qué riel promueve el producto.</li>
+        <li><b>Escalar con rigor:</b> la nube cuesta &lt; $0,03/usuario, pero el equilibrio real llega en el mes 31 y exige alianzas sólidas.</li>
+      </ul>
+    </div>
+    <div class="card" style="background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.18); color:#fff">
+      <h3 style="color:var(--oro)">Listos para el comité y el regulador</h3>
+      <p style="color:#e8f1ec; margin-bottom:10px">Entregamos un producto funcional, 118 pruebas en verde, 9 documentos PDF trazables y brechas declaradas con transparencia.</p>
+      <p style="color:#cfe3da; font-size:16px"><b>Anexos disponibles para Q&amp;A:</b> Matriz PCI/SUDEBAN (Req. 1–12), Bitácora consolidada de IA (Claude y Gemini), Model Card v3 y modelo financiero reproducible.</p>
+    </div>
+  </div>
   <div class="frase">"Que invertir sea tan fácil como ahorrar, y tan seguro como un banco."</div>
-  <div class="pie" style="color:#9fc0b3"><span>Uso de IA declarado en la bitácora (Claude y Gemini) · cifras validadas con el código y fuentes primarias</span><span>15</span></div>
+  <div class="pie" style="color:#9fc0b3"><span>InvierteYa · Equipo D · Hito 30:00: Mensaje final y Q&amp;A</span><span>15 / 15</span></div>
 </section>
 
 </body>
