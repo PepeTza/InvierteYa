@@ -10,20 +10,20 @@
 ```mermaid
 flowchart TB
     U[App web / móvil] --> DNS[DNS + WAF]
-    DNS --> ALB[Balanceador de aplicaciones<br/>2 zonas de disponibilidad]
-    subgraph Región principal
-      ALB --> A1[API FastAPI<br/>contenedor · zona A]
-      ALB --> A2[API FastAPI<br/>contenedor · zona B]
-      A1 --> DB[(PostgreSQL Multi-AZ<br/>primaria A · réplica en espera B)]
+    DNS --> ALB[Balanceador de aplicaciones<br/>alta disponibilidad]
+    subgraph Daycohost · Caracas (Sitio primario Tier III · PCI-DSS)
+      ALB --> A1[API FastAPI<br/>contenedor · nodo A]
+      ALB --> A2[API FastAPI<br/>contenedor · nodo B]
+      A1 --> DB[(PostgreSQL HA<br/>primaria · réplica sincrónica)]
       A2 --> DB
-      A1 --> KMS[KMS<br/>llaves de cifrado]
+      A1 --> KMS[KMS / HSM-as-a-Service<br/>llaves de cifrado]
       A2 --> KMS
       A1 --> S3[(Almacén de objetos<br/>bitácora y respaldos<br/>con bloqueo de escritura)]
       A2 --> S3
       JOB[Tareas programadas<br/>cierre diario · controles C1-C5] --> DB
       MON[Métricas, registros y alertas] -.-> A1 & A2 & DB & JOB
     end
-    DB -. copia de respaldos .-> DR[(Región secundaria<br/>respaldos cifrados)]
+    DB -. replicación cifrada .-> DR[(Daycohost · Valencia<br/>Sitio alterno DR Tier III)]
     S3 -. replicación .-> DR
     A1 & A2 --> PAS[Pasarela aliada]
     A1 & A2 --> BAN[Banco fiduciario]
@@ -32,16 +32,16 @@ flowchart TB
 
 | Capa | Diseño | Por qué |
 |---|---|---|
-| Entrada | DNS con WAF y balanceador en **2 zonas de disponibilidad** | Si cae una zona, el tráfico sigue por la otra |
-| API | Contenedores **sin estado**, mínimo 2 (uno por zona), con autoescalado por CPU y latencia | Cualquier réplica atiende cualquier solicitud |
+| Entrada | DNS con WAF y balanceador redundante en **Daycohost Caracas** | Si cae un nodo, el tráfico sigue por el otro sin salir de Venezuela |
+| API | Contenedores **sin estado**, mínimo 2 (nodos independientes), con escalado por CPU y latencia | Cualquier réplica atiende cualquier solicitud; portátil entre nubes |
 | Salud | El orquestador reinicia el contenedor si falla `GET /salud`; el balanceador saca de servicio la réplica si `GET /salud/listo` responde 503 (catálogo, KMS o bitácora con problemas) | Una réplica dañada no recibe tráfico |
-| Datos | PostgreSQL **Multi-AZ** con réplica sincrónica en espera y conmutación automática | Sin pérdida de datos si cae la zona primaria |
+| Datos | PostgreSQL en **alta disponibilidad** con réplica sincrónica en espera y conmutación automática | Sin pérdida de datos si cae el nodo primario |
 | Bitácora | Se escribe en la base de datos y se copia a un almacén con **bloqueo de escritura** (WORM) | Encadenada con SHA-256 y además inmutable |
-| Llaves | KMS administrado (multi-zona); las llaves no salen del servicio | Cifrado por envoltorio (`app/core/seguridad_datos.py`) |
+| Llaves | **HSM-as-a-Service** local en Daycohost (alianza Tecnocomputación 3000 / Thales) o KMS dedicado; las llaves no salen del país | Cifrado por envoltorio (`app/core/seguridad_datos.py`) |
 | Tareas | Cierre diario y controles programados como tareas con un solo ejecutor y bloqueo | El cierre no se duplica (CP-15) |
-| DR | Respaldos y bitácora copiados a una **segunda región** | Recuperación si cae toda la región |
+| DR | Respaldos y bitácora replicados por fibra redundante a **Daycohost Valencia (Tier III)** | Recuperación ante falla del sitio primario **sin sacar datos de Venezuela** |
 
-**Ubicación de los servidores:** en el expediente ante SUDEBAN se declara el proveedor y la región, y se acuerda si se exige una réplica local (PLAN_CERTIFICACION F1-4).
+**Residencia de datos en Venezuela (SUDEBAN):** para cumplir con los lineamientos de SUDEBAN sobre computación en la nube (serie `SIB-II`, p. ej. Circular `SIB-II-GGIR-GRT-GGR-GNP-08724`), toda la **Capa Bronce** (datos personales, KYC, operaciones y bitácora) se aloja en territorio venezolano en **Daycohost (`DaycoCloud`, Caracas primario + Valencia DR, Tier III y PCI-DSS físico y en nube)**, o alternativamente en la infraestructura del banco fiduciario / **Cirion CAR1 (Caracas)**. El contrato se somete a aprobación previa de SUDEBAN (PLAN_CERTIFICACION F1-4).
 
 ## 2. Nivel de servicio (SLA y SLO)
 
@@ -64,19 +64,19 @@ flowchart TB
 | Componente | Falla | RPO | RTO | Cómo |
 |---|---|---|---|---|
 | Contenedor de la API | Se cae una réplica | 0 (no guarda estado) | < 1 min | El balanceador la saca y el orquestador la reemplaza |
-| Zona de disponibilidad | Se cae una zona | 0 | < 5 min | La otra zona atiende; la base de datos conmuta a su réplica sincrónica |
+| Nodo / cluster local | Se cae un nodo en Caracas | 0 | < 5 min | El otro nodo atiende; la base de datos conmuta a su réplica sincrónica |
 | Base de datos | Corrupción o borrado por error | **≤ 5 min** | ≤ 1 h | Restauración a un punto en el tiempo desde los registros de transacciones |
 | **Bitácora de auditoría** | Alteración o borrado | **0** | Detección en ≤ 24 h | Encadenada con SHA-256, se verifica a diario (control C1) y `/salud/listo` lo detecta al instante; la copia inmutable permite reconstruirla |
-| Llaves (KMS) | Rotación o borrado por error | 0 | < 1 h | Rotación sin recifrar datos (CP-51); el borrado de una llave tiene un período de espera antes de ser efectivo |
+| Llaves (KMS / HaaS) | Rotación o borrado por error | 0 | < 1 h | Rotación sin recifrar datos (CP-51); el borrado de una llave tiene un período de espera antes de ser efectivo |
 | Catálogo de fideicomisos | El banco no responde | 1 día | 0 | Caché diaria (CP-30) |
 | Modelos de IA | No cargan o tienen drift | 0 | 0 | La API sigue con reglas de respaldo (CP-19, CP-25); `/salud/listo` informa "degradado_reglas" |
-| **Región completa** | Desastre regional | **≤ 1 h** | **≤ 4 h** | Se levanta la plataforma en la segunda región desde los respaldos copiados |
+| **Sitio primario completo (Caracas)** | Desastre en sitio primario | **≤ 1 h** | **≤ 4 h** | Se levanta la plataforma en el sitio alterno **Daycohost Valencia** desde los respaldos replicados |
 
 ## 4. Respaldos
 
 | Qué | Frecuencia | Retención | Protección |
 |---|---|---|---|
-| Base de datos (completo + registros continuos) | Diario + continuo | 35 días para restaurar a un punto en el tiempo | Cifrado con KMS; copia en la segunda región |
+| Base de datos (completo + registros continuos) | Diario + continuo | 35 días para restaurar a un punto en el tiempo | Cifrado con KMS/HaaS; replicado a Daycohost Valencia |
 | Instantánea mensual | Mensual | **10 años** (identificación y operaciones, Res. SUDEBAN 010.25 art. 65) | Almacenamiento de archivo con bloqueo de escritura |
 | Bitácora de auditoría | Continuo | 10 años | Bloqueo de escritura y cadena SHA-256 |
 | Modelos de IA y su configuración | Cada versión | Todas las versiones | Versionados en el repositorio (Model Card) |
@@ -134,9 +134,9 @@ Todos siguen el mismo ciclo: **detectar → contener → diagnosticar → resolv
 - **Llave maestra:** `POST /v1/operaciones/kms/rotar` reenvuelve las llaves de datos sin recifrar los datos (CP-51).
 - **Secreto en el repositorio:** Gitleaks lo detecta a diario; se rota el secreto y se limpia el historial.
 
-### R6. Caída de una zona o de la región
-- **Zona:** automático (balanceador y base de datos Multi-AZ). Se verifica que las 2 réplicas vuelvan a estar sanas.
-- **Región:** el líder técnico declara el desastre, se restaura en la segunda región, se apunta el DNS y se corre la conciliación del día antes de reabrir los aportes. Simulacro anual (H8).
+### R6. Caída de un nodo o del sitio primario (Caracas)
+- **Nodo:** automático (balanceador y base de datos HA). Se verifica que las 2 réplicas vuelvan a estar sanas.
+- **Sitio primario (Caracas):** el líder técnico declara la contingencia, se levanta el servicio en el sitio alterno **Daycohost Valencia** (sin salir de Venezuela), se apunta el DNS y se corre la conciliación del día antes de reabrir los aportes. Simulacro anual (H8).
 
 ### R7. Incidente con datos personales
 - **Contener:** cortar el acceso, rotar las credenciales y preservar la evidencia.
@@ -150,7 +150,7 @@ Todos siguen el mismo ciclo: **detectar → contener → diagnosticar → resolv
 | Pasarela aliada | No hay pagos con tarjeta | SLA ≥ 99,5%, AOC PCI vigente, archivo de liquidación diario | Pago Móvil (R1); en la fase 2, una segunda pasarela |
 | Banco fiduciario | No se pueden aprobar lotes ni rescates | Ventana de aprobación diaria, canal de excepciones, plazo de liquidación de rescates | Los aportes quedan en el fideicomiso y las órdenes se proponen al día siguiente; segundo fiduciario en el año 2 |
 | Proveedor KYC | No se pueden registrar usuarios nuevos | SLA, lista actualizada a diario, datos en el país si se exige | Registro en espera ("te avisamos cuando se verifique") |
-| Nube | Caída de zona o región | Certificaciones de seguridad (SOC 2, PCI) del proveedor | Multi-AZ y segunda región |
+| Proveedor de nube local (Daycohost) | Caída de nodo o del sitio primario en Caracas | Certificaciones Tier III y PCI-DSS (física y en nube), SLA ≥ 99,9%, residencia en Venezuela | Replicación geo-distribuida a **Daycohost Valencia**; alternativa secundaria: **Cirion CAR1 (Caracas)** o infraestructura del banco fiduciario |
 
 ## 8. Atención al usuario y reclamos
 

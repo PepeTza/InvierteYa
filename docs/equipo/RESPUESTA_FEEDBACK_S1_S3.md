@@ -94,7 +94,7 @@ flowchart TB
 
 ## 5. Qué quedó pendiente (honestidad)
 
-- Circular vigente de SUDEBAN sobre uso de nube pública y ubicación de servidores (matriz §4).
+- Cotización escrita de **Daycohost (`DaycoCloud` Caracas + Valencia)** y aprobación previa del contrato ante SUDEBAN para cumplir residencia de datos en Venezuela (en el modelo se presupuestó a 3× el benchmark AWS; matriz §4, brecha B5).
 - Precio de PostgreSQL Multi-AZ tomado de un agregador: falta confirmarlo en la calculadora de AWS.
 - La comisión real de la pasarela y la exoneración del Pago Móvil P2C dependen de la negociación.
 - Consulta a SUNAVAL sobre el fideicomiso colectivo.

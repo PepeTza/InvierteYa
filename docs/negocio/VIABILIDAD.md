@@ -15,7 +15,7 @@ En la S1 y la S3 dijimos que el SOM era de **12.870 usuarios × $20 al mes × 12
 | Comisión de aporte del 1% | $30.900 al año | InvierteYa |
 | Participación en la comisión de administración (40% de 1,75% anual sobre el AUM) | Unos $17.000 al año (con un AUM de ~$2,4 M) | InvierteYa; el resto, el banco |
 
-**Conclusión para el comité de inversión:** con un ticket de $20, el B2C solo cubre los costos fijos con unos **23.500 usuarios activos**, casi el doble del SOM. Por eso el plan incluye **ingresos B2B** (originación, informes agregados y licencia de marca blanca) y la subida gradual del ticket. Es la corrección más importante respecto a la S1.
+**Conclusión para el comité de inversión:** con un ticket de $20, el B2C solo cubre los costos fijos con unos **25.700 usuarios activos**, el doble del SOM. Por eso el plan incluye **ingresos B2B** (originación, informes agregados y licencia de marca blanca) y la subida gradual del ticket. Es la corrección más importante respecto a la S1.
 
 ## 2. Las comisiones, validadas
 
@@ -53,21 +53,24 @@ La fuente 4 es la que más pesa en el año 1, y por eso es el **supuesto más se
 
 ## 4. Costos
 
-### 4.1 Infraestructura en la nube (AWS us-east-1, precios del 13-dic-2026)
+### 4.1 Infraestructura local en Venezuela: Daycohost (`DaycoCloud` Caracas + Valencia DR)
 
-Arquitectura de alta disponibilidad de `docs/operacion/PLAN_OPERACION.md`: 2 contenedores (uno por zona), balanceador, PostgreSQL Multi-AZ, KMS y registros.
+Para cumplir con la residencia de datos en territorio nacional exigida por SUDEBAN (circular de computación en la nube, serie `SIB-II`, p. ej. `SIB-II-GGIR-GRT-GGR-GNP-08724`), la plataforma se aloja en **Daycohost (`DaycoCloud`)**, proveedor venezolano con centros de datos geo-distribuidos en **Caracas y Valencia** (Tier III del Uptime Institute, certificación **PCI-DSS** tanto física como en su plataforma de nube, y **HSM-as-a-Service** en alianza con Tecnocomputación 3000 / Thales). Como alternativa secundaria local avalada por SUDEBAN existe **Cirion Technologies (CAR1, Caracas)**, aunque con una sola sede física en el país.
 
-| Componente | Precio citado | Hasta 1.000 usuarios | 12.870 usuarios (SOM) |
+**Criterio de costeo (sin inventar tarifas):** ni Daycohost ni Cirion publican listas de precios abiertas en línea (operan por cotización B2B a la medida en USD, igual que las pasarelas locales). Por eso usamos los precios públicos de AWS `us-east-1` (13-dic-2026) como **benchmark técnico de los mismos recursos** (2–4 contenedores, balanceador, PostgreSQL HA, KMS/HSM y registros) y aplicamos un **supuesto conservador de 3× (`FACTOR_NUBE_LOCAL = 3,0`)** para presupuestar `DaycoCloud` (Caracas + Valencia DR + cumplimiento local), sujeto a cotización por escrito.
+
+| Componente (benchmark público AWS us-east-1) | Precio citado | Hasta 1.000 usuarios | 12.870 usuarios (SOM) |
 |---|---|---|---|
-| Cómputo: Fargate, 0,5 vCPU y 1 GB por tarea | $0,000011244 por vCPU-segundo; $0,000001235 por GB-segundo | 2 tareas: $36 | 4 tareas: $72 |
-| Balanceador (ALB) | $0,0225/hora + $0,008 por LCU-hora | $22 | $22 |
-| PostgreSQL db.t4g.medium Multi-AZ | $0,129/hora (agregador; **confirmar en la calculadora de AWS**) | $94 | $188 (clase mayor) |
-| KMS: 3 llaves | $1 por llave al mes + $0,03 por 10.000 solicitudes | $3 | $5 |
-| Registros (CloudWatch Logs, 12 meses) | $0,50 por GB ingerido + $0,03 por GB almacenado | $6 | $26 |
-| S3, NAT, DNS y copias a otra región | Supuesto | $40 | $40 |
-| **Total al mes** | | **$202** | **$354** |
+| Cómputo: 2 a 4 nodos contenedor (0,5 vCPU / 1 GB c/u) | $0,000011244/vCPU-s; $0,000001235/GB-s | 2 nodos: $36 | 4 nodos: $72 |
+| Balanceador de aplicaciones | $0,0225/hora + $0,008 por LCU-hora | $22 | $22 |
+| PostgreSQL HA (equivalente db.t4g.medium Multi-AZ) | $0,129/hora (agregador; confirmar en calculadora) | $94 | $188 (clase mayor) |
+| Gestión de llaves (KMS / HSM-as-a-Service): 3 llaves | $1/llave/mes + $0,03 por 10.000 solicitudes | $3 | $5 |
+| Registros y auditoría (12 meses) | $0,50/GB ingerido + $0,03/GB almacenado | $6 | $26 |
+| Almacenamiento WORM, red, DNS y replicación a Valencia | Supuesto | $40 | $40 |
+| **Subtotal benchmark público (AWS)** | | **$202** | **$354** |
+| **Presupuesto nube local Daycohost (`DaycoCloud`, 3×)** | **Supuesto conservador (cotizar por escrito)** | **$605/mes** | **$1.063/mes** |
 
-La infraestructura **no es el problema**: con el SOM cuesta menos de **$0,03 por usuario al mes**. La prueba de carga del prototipo dio 13,8 TPS (`docs/KPIS.md`); con el SOM, el pico estimado es menos de 1 aporte por segundo.
+Incluso presupuestando **3× el benchmark cloud** para alojar en **Daycohost (Caracas + Valencia)**, la infraestructura **no es el cuello de botella**: con el SOM cuesta **$0,08 por usuario al mes**. La prueba de carga del prototipo dio 13,8 TPS (`docs/KPIS.md`); con el SOM, el pico estimado es menos de 1,2 aportes por segundo.
 
 ### 4.2 Otros costos (supuestos)
 
@@ -85,21 +88,21 @@ Meses 1 a 6: **piloto supervisado** con un tope de 1.000 usuarios (`docs/cumplim
 
 | Mes | Activos | Altas | Aportes del mes | AUM | Ingresos | Costos | Resultado |
 |---|---|---|---|---|---|---|---|
-| 1 | 150 | 150 | 3.000 | 3.000 | 806 | 8.325 | −7.519 |
-| 2 | 300 | 156 | 6.000 | 8.940 | 893 | 8.394 | −7.500 |
-| 3 | 450 | 162 | 9.000 | 17.761 | 982 | 8.462 | −7.480 |
-| 4 | 600 | 168 | 12.000 | 29.406 | 1.073 | 8.531 | −7.458 |
-| 5 | 800 | 224 | 16.000 | 44.818 | 1.434 | 8.875 | −7.441 |
-| 6 | 1.000 | 232 | 20.000 | 63.921 | 1.557 | 8.967 | −7.410 |
-| 7 | 1.500 | 540 | 30.000 | 92.643 | 3.294 | 10.708 | −7.414 |
-| 8 | 2.100 | 660 | 42.000 | 132.790 | 4.133 | 11.488 | −7.354 |
-| 9 | 2.800 | 784 | 56.000 | 186.134 | 5.437 | 12.313 | −6.877 |
-| 10 | 3.600 | 912 | 72.000 | 254.412 | 6.404 | 13.185 | −6.780 |
-| 11 | 4.500 | 1.044 | 90.000 | 339.323 | 7.838 | 14.102 | −6.264 |
-| 12 | 5.500 | 1.180 | 110.000 | 442.537 | 8.938 | 15.195 | −6.257 |
-| **Año 1** | | | **466.000** | | **42.790** | **128.545** | **−85.754** |
+| 1 | 150 | 150 | 3.000 | 3.000 | 806 | 8.725 | −7.919 |
+| 2 | 300 | 156 | 6.000 | 8.940 | 893 | 8.794 | −7.901 |
+| 3 | 450 | 162 | 9.000 | 17.761 | 982 | 8.864 | −7.881 |
+| 4 | 600 | 168 | 12.000 | 29.406 | 1.073 | 8.933 | −7.860 |
+| 5 | 800 | 224 | 16.000 | 44.818 | 1.434 | 9.278 | −7.844 |
+| 6 | 1.000 | 232 | 20.000 | 63.921 | 1.557 | 9.370 | −7.813 |
+| 7 | 1.500 | 540 | 30.000 | 92.643 | 3.294 | 11.114 | −7.820 |
+| 8 | 2.100 | 660 | 42.000 | 132.790 | 4.133 | 11.895 | −7.762 |
+| 9 | 2.800 | 784 | 56.000 | 186.134 | 5.437 | 12.723 | −7.287 |
+| 10 | 3.600 | 912 | 72.000 | 254.412 | 6.404 | 13.598 | −7.193 |
+| 11 | 4.500 | 1.044 | 90.000 | 339.323 | 7.838 | 14.518 | −6.680 |
+| 12 | 5.500 | 1.180 | 110.000 | 442.537 | 8.938 | 15.876 | −6.938 |
+| **Año 1** | | | **466.000** | | **42.790** | **133.688** | **−90.898** |
 
-Costo por usuario activo en el mes 12: infraestructura $0,06 y costo total $2,76. La pérdida mensual se reduce de forma sostenida a medida que el AUM crece.
+Costo por usuario activo en el mes 12: infraestructura local $0,19 y costo total $2,89. La pérdida mensual se reduce de forma sostenida a medida que el AUM crece.
 
 ### Indicadores técnicos al escalar
 
@@ -115,24 +118,25 @@ Costo por usuario activo en el mes 12: infraestructura $0,06 y costo total $2,76
 
 | Año | Activos al cierre | Aportes del año | AUM al cierre | Ingresos (de ellos B2B) | Costos | Resultado | Acumulado |
 |---|---|---|---|---|---|---|---|
-| 1 | 5.500 | $466.000 | $442.537 | $42.790 ($2.400) | $128.545 | −$85.754 | −$85.754 |
-| 2 | 12.870 (SOM) | $2,28 M | $2,42 M | $136.012 ($27.000) | $252.998 | −$116.987 | −$202.741 |
-| 3 | 19.305 | $5,89 M (aporte promedio de $30) | $7,22 M | $304.809 ($94.200) | $310.357 | −$5.548 | −$208.288 |
+| 1 | 5.500 | $466.000 | $442.537 | $42.790 ($2.400) | $133.688 | −$90.898 | −$90.898 |
+| 2 | 12.870 (SOM) | $2,28 M | $2,42 M | $136.012 ($27.000) | $261.351 | −$125.339 | −$216.237 |
+| 3 | 19.305 | $5,89 M (aporte promedio de $30) | $7,22 M | $304.809 ($94.200) | $319.022 | −$14.213 | −$230.450 |
 
 - **Punto de equilibrio mensual: mes 31** (mes 7 del año 3), cuando el AUM supera los ~$5 M y hay 2 a 3 licencias de marca blanca.
-- **Capital necesario: unos $210.000** para cubrir las pérdidas acumuladas. Con un margen de seguridad, se piden **$250.000** en una ronda semilla.
+- **Capital necesario: unos $230.000** para cubrir las pérdidas acumuladas (ya absorbiendo nube local en Venezuela). Con un margen de seguridad, se piden **$250.000** en una ronda semilla.
 - **Corrección de la S3:** el guion de la S3 decía "equilibrio en el año 2". Con los supuestos validados de esta sesión, el equilibrio llega en el **año 3**.
 
 ## 7. Sensibilidad (resultado del año 1)
 
 | Caso | Resultado del año 1 | Diferencia con el caso base |
 |---|---|---|
-| Caso base | −$85.754 | — |
-| Pago Móvil al tope del BCV (1,5%, sin exoneración) | −$89.990 | −$4.236 |
-| Pasarela de tarjeta al 4% | −$87.674 | −$1.920 |
-| Aporte promedio de $15 | −$86.647 | −$893 |
-| Aporte promedio de $30 | −$83.969 | +$1.785 |
-| Sin pago por originación del banco | ≈ −$116.800 | −$31.060 |
+| Caso base (DaycoCloud 3× benchmark) | −$90.898 | — |
+| Pago Móvil al tope del BCV (1,5%, sin exoneración) | −$95.134 | −$4.236 |
+| DaycoCloud a 4× benchmark (~$807/mes piloto) | −$93.469 | −$2.571 |
+| Pasarela de tarjeta al 4% | −$92.818 | −$1.920 |
+| Aporte promedio de $15 | −$91.790 | −$893 |
+| Aporte promedio de $30 | −$89.112 | +$1.785 |
+| Sin pago por originación del banco | ≈ −$121.958 | −$31.060 |
 
 Lo que más mueve el resultado **no es la tecnología ni las comisiones de pago**: es el **acuerdo con el banco** (originación y reparto de la comisión de administración) y los **ingresos B2B**. Por eso la negociación del contrato marco es el hito de negocio más importante antes del piloto.
 
@@ -150,7 +154,9 @@ Lo que más mueve el resultado **no es la tecnología ni las comisiones de pago*
 
 ## Fuentes
 
-- AWS, páginas oficiales de precios, us-east-1, consultadas el 13-dic-2026: Fargate (https://aws.amazon.com/fargate/pricing/), Elastic Load Balancing (https://aws.amazon.com/elasticloadbalancing/pricing/), KMS (https://aws.amazon.com/kms/pricing/) y CloudWatch (https://aws.amazon.com/cloudwatch/pricing/).
+- Daycohost (`DaycoCloud`), data centers Tier III en Caracas y Valencia, certificación PCI-DSS (infraestructura física y nube) y HSM-as-a-Service (Tecnocomputación 3000 / Thales): https://www.daycohost.com/ (consultado el 16-dic-2026; tarifas bajo cotización B2B).
+- Cirion Technologies, Data Center CAR1 (La Urbina, Caracas): https://www.ciriontechnologies.com/ (alternativa local avalada en inspecciones de SUDEBAN).
+- AWS, páginas oficiales de precios, us-east-1 (usadas como benchmark técnico de recursos), consultadas el 13-dic-2026: Fargate (https://aws.amazon.com/fargate/pricing/), Elastic Load Balancing (https://aws.amazon.com/elasticloadbalancing/pricing/), KMS (https://aws.amazon.com/kms/pricing/) y CloudWatch (https://aws.amazon.com/cloudwatch/pricing/).
 - RDS PostgreSQL db.t4g.medium Multi-AZ: Spare Cores (https://sparecores.com/database/aws/db.t4g.medium); la página oficial (https://aws.amazon.com/rds/postgresql/pricing/) muestra la tabla solo con JavaScript. **Confirmar en la calculadora de AWS.**
 - Banco Central de Venezuela, *Tarifas, comisiones y recargos* vigentes desde el 15-sep-2026, G.O. Extraordinaria N° 7.073 (https://www.bcv.org.ve/system/files/documentos/171.pdf) y versión vigente desde el 22-sep-2026 (https://www.bcv.org.ve/system/files/documentos/191.pdf).
 - Tarifas de pasarelas locales (referencia comercial, no oficial): https://vexwallet.co/vexpay/mejores/pasarelas-de-pago-venezuela

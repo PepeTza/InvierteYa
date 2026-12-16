@@ -8,8 +8,11 @@ from __future__ import annotations
 
 HORAS_MES = 730
 
-# --------------------------------------------------------------------------- precios citados
-# AWS us-east-1, on-demand, páginas oficiales de precios consultadas el 13-dic-2026.
+# --------------------------------------------------------------------------- precios citados (benchmark técnico)
+# Daycohost (DaycoCloud, Tier III + PCI-DSS en Caracas y Valencia) y Cirion CAR1 no publican tarifas abiertas
+# en línea (cotización B2B a la medida). Se usan precios públicos de AWS us-east-1 (consultados el 13-dic-2026)
+# como benchmark técnico de los mismos recursos y se aplica FACTOR_NUBE_LOCAL (supuesto conservador 3x) para
+# presupuestar la nube local en Venezuela con residencia de datos (SUDEBAN) y contingencia Caracas + Valencia.
 FARGATE_VCPU_H = 0.000011244 * 3600     # aws.amazon.com/fargate/pricing (Linux/x86, por vCPU-segundo)
 FARGATE_GB_H = 0.000001235 * 3600       # ídem, por GB-segundo
 ALB_H = 0.0225                          # aws.amazon.com/elasticloadbalancing/pricing
@@ -20,6 +23,8 @@ LOGS_INGESTA_GB = 0.50                  # aws.amazon.com/cloudwatch/pricing
 LOGS_ALMACEN_GB = 0.03                  # ídem
 RDS_T4G_MEDIUM_MULTIAZ_H = 0.129        # PostgreSQL Multi-AZ; agregador Spare Cores (la página de AWS no lo
                                         # muestra sin JavaScript) -> confirmar en la calculadora de AWS
+FACTOR_NUBE_LOCAL = 3.0                 # SUPUESTO: prima conservadora 3x sobre benchmark AWS por DaycoCloud local
+                                        # (Caracas + Valencia DR, Tier III, PCI-DSS, HaaS). Confirmar con cotización.
 # BCV, tarifario vigente desde el 15-sep-2026 (G.O. Ext. N° 7.073): Pago Móvil P2C "hasta 1,50%".
 PAGO_MOVIL_P2C_TOPE = 0.015
 
@@ -52,9 +57,9 @@ ACTIVOS_12M = [150, 300, 450, 600, 800, 1000, 1500, 2100, 2800, 3600, 4500, 5500
 SOM = 12870                             # S1: mercado obtenible (usuarios)
 
 
-def infraestructura(activos: int) -> dict:
-    """Costo mensual en AWS de la arquitectura HA de docs/operacion/PLAN_OPERACION.md."""
-    tareas = 2 if activos <= 5000 else 4                         # mínimo 2 (una por zona)
+def infraestructura(activos: int, factor_local: float = FACTOR_NUBE_LOCAL) -> dict:
+    """Costo mensual en nube local (Daycohost DaycoCloud Caracas + Valencia DR) sobre benchmark AWS."""
+    tareas = 2 if activos <= 5000 else 4                         # mínimo 2 nodos API en HA
     computo = tareas * (0.5 * FARGATE_VCPU_H + 1 * FARGATE_GB_H) * HORAS_MES
     balanceador = (ALB_H + 1 * ALB_LCU_H) * HORAS_MES
     base_datos = RDS_T4G_MEDIUM_MULTIAZ_H * HORAS_MES * (1 if activos <= 5000 else 2)  # luego, una clase mayor
@@ -62,15 +67,17 @@ def infraestructura(activos: int) -> dict:
     kms = 3 * KMS_LLAVE_MES + solicitudes_kms / 10000 * KMS_10K_SOLICITUDES
     gb_logs = 5 + activos * 0.002
     registros = gb_logs * LOGS_INGESTA_GB + gb_logs * 12 * LOGS_ALMACEN_GB   # 12 meses retenidos
-    otros = 40.0                                                    # SUPUESTO: S3, NAT, DNS, copias a otra región
-    total = computo + balanceador + base_datos + kms + registros + otros
+    otros = 40.0                                                    # SUPUESTO: almacenamiento WORM, red, DNS y replicación DR
+    benchmark_aws = computo + balanceador + base_datos + kms + registros + otros
+    total = benchmark_aws * factor_local
     return {"computo": computo, "balanceador": balanceador, "base_datos": base_datos, "kms": kms,
-            "registros": registros, "otros": otros, "total": total}
+            "registros": registros, "otros": otros, "benchmark_aws": benchmark_aws,
+            "factor_local": factor_local, "total": total}
 
 
 def proyectar(activos_por_mes: list[int], aporte=APORTE_MENSUAL, costo_pm=COSTO_PAGO_MOVIL,
               costo_tarjeta=COSTO_PASARELA_TARJETA, informes=None, licencias=None, equipo=None,
-              activos_previos=0, aum_inicial=0.0) -> list[dict]:
+              activos_previos=0, aum_inicial=0.0, factor_local=FACTOR_NUBE_LOCAL) -> list[dict]:
     filas, aum, previos = [], aum_inicial, activos_previos
     for i, activos in enumerate(activos_por_mes):
         altas = max(0, activos - previos * (1 - ABANDONO_MENSUAL))
@@ -87,7 +94,7 @@ def proyectar(activos_por_mes: list[int], aporte=APORTE_MENSUAL, costo_pm=COSTO_
         ingresos = i_comision + i_recargo + i_admin + i_originacion + i_b2b
         # Costos
         c_pagos = tarjeta * (1 + COMISION_APORTE + RECARGO_TARJETA) * costo_tarjeta + pm * (1 + COMISION_APORTE) * costo_pm
-        c_infra = infraestructura(activos)["total"]
+        c_infra = infraestructura(activos, factor_local=factor_local)["total"]
         c_kyc = altas * KYC_POR_ALTA * COSTO_KYC
         c_cac = altas * CAC
         c_fijos = (equipo[i] if equipo else EQUIPO_MES) + LEGAL_CUMPLIMIENTO_MES + SEGURIDAD_ANUAL / 12
@@ -160,6 +167,7 @@ def principal():
         "pasarela al 4%": sum(f["resultado"] for f in proyectar(ACTIVOS_12M, costo_tarjeta=0.04, informes=informes)),
         "aporte de $15": sum(f["resultado"] for f in proyectar(ACTIVOS_12M, aporte=15.0, informes=informes)),
         "aporte de $30": sum(f["resultado"] for f in proyectar(ACTIVOS_12M, aporte=30.0, informes=informes)),
+        "DaycoCloud a 4x benchmark": sum(f["resultado"] for f in proyectar(ACTIVOS_12M, factor_local=4.0, informes=informes)),
     }
     for k, v in casos.items():
         print(f"{k}: {_m(v)}")

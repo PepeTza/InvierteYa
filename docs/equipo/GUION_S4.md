@@ -44,6 +44,7 @@
   - Res. 010.25 verificada en su texto oficial (G.O. 43.098): art. 61 (conozca al cliente de su cliente), art. 34.4.9 (listas ONU), art. 65 (**10 años** de conservación), art. 108 (RAS a la UNIF enviado por el banco) y art. 111 (prohibición de revelar).
   - Res. 001.21 art. 24 (bitácora con IP), Res. 083.12 (fideicomiso bancario) y Res. 063.15 (comisiones visibles antes de pagar).
   - CRBV art. 28 y 60: centro de privacidad en autoservicio (ver, corregir, exportar, borrar y ver quién consultó tus datos).
+  - Residencia de datos (SUDEBAN, serie SIB-II): la base de datos principal y la Capa Bronce viven en Venezuela (**Daycohost Caracas + Valencia**, Tier III y PCI-DSS), sin sacar datos personales del país.
 
 ### 03. Sandbox regulatorio / piloto supervisado (04:00 – 06:00 · 2 min · L5)
 - **L5 Piloto supervisado (120 s):**
@@ -74,12 +75,12 @@
 
 ### 05. Plan operativo (10:00 – 13:00 · 3 min · L9–L10)
 - **L9 Alta disponibilidad, SLA y continuidad (90 s):**
-  - Arquitectura AWS Multi-AZ (2 zonas), PostgreSQL replicado y respaldos cifrados en una segunda región.
+  - Arquitectura en **Daycohost (`DaycoCloud`, Tier III y PCI-DSS físico y en nube)**: sitio primario en **Caracas** (contenedores + PostgreSQL HA + HSM-as-a-Service) y contingencia geo-distribuida en **Valencia**, 100% dentro de Venezuela (cumpliendo SUDEBAN; alternativa local: Cirion CAR1).
   - **SLA del 99,5%** (3 h 39 min de presupuesto de error): prometemos lo que controlamos porque dependemos de pasarela y banco.
-  - **RPO ≤ 5 min** en BD, **RTO ≤ 4 h** ante desastre regional y **0 pérdida** en bitácora SHA-256.
+  - **RPO ≤ 5 min** en BD, **RTO ≤ 4 h** ante contingencia Caracas → Valencia y **0 pérdida** en bitácora SHA-256.
 - **L10 Observabilidad y 7 runbooks (90 s):**
   - Ya activo en el MVP: `/salud` y `/salud/listo` (saca réplica dañada; devuelve **503** si falla la integridad de la bitácora, MO-05), idempotencia, reverso automático, cierre conciliado en 3 niveles y respaldo por reglas si falla la IA.
-  - 7 runbooks documentados (pasarela caída, descuadre de conciliación, drift, bitácora alterada, llaves comprometidas, caída de zona/región e incidente de datos).
+  - 7 runbooks documentados (pasarela caída, descuadre de conciliación, drift, bitácora alterada, llaves comprometidas, caída de nodo/sitio primario Caracas → Valencia e incidente de datos).
   - Capacidad medida del prototipo: **13,8 TPS** frente a pico estimado < 1,2 TPS con todo el SOM.
 
 ### 06. Viabilidad y escalamiento a 12 meses (13:00 – 16:00 · 3 min · L11–L12)
@@ -87,11 +88,11 @@
   - **La corrección más importante:** los $3,09 M del SOM son aportes; nuestro ingreso B2C puro con el SOM es de ~$48k/año.
   - Medios de pago: con tarjeta el margen es prácticamente cero (−$0,09/$100); Pago Móvil rinde +$1/$100 **si el banco exonera el P2C** (tope BCV: 1,5%).
   - 5 fuentes de ingreso: la clave en Año 1 es la **originación** ($5 por cliente verificado pagado por el banco: $31k) más B2B (informes Oro y marca blanca).
-  - Infraestructura AWS citada: **~$202/mes** en piloto y **~$354/mes** con el SOM (< $0,03/usuario).
-  - Resultado proyectado: Año 1 −$85.754, Año 2 −$116.987, Año 3 −$5.548 → **equilibrio en el mes 31** (corrige el "año 2" de S3).
+  - Infraestructura local **Daycohost (`DaycoCloud` Caracas + Valencia)**: como Daycohost no publica tarifas en web (cotización B2B), presupuestamos un supuesto conservador de **3× el benchmark AWS** (`$202/$354`) → **~$605/mes** en piloto y **~$1.063/mes** con el SOM (**$0,08/usuario**). Incluso con prima local, la infraestructura no es el cuello de botella.
+  - Resultado proyectado: Año 1 −$90.898, Año 2 −$125.339, Año 3 −$14.213 → **equilibrio en el mes 31** (corrige el "año 2" de S3) y capital requerido ~$230k.
 - **L12 Escalamiento a 12 meses y pedido al comité (85 s):**
-  - Crecimiento por hitos: Mes 6 (fin piloto: 1.000 activos, $63.921 AUM) → Mes 12 (5.500 activos, $442.537 AUM, infra $0,06/usuario) → Año 2 (SOM: 12.870 activos, $2,42 M AUM).
-  - **Pedido al comité:** 1 banco fiduciario aliado (originación + exoneración P2C), **$250k** de capital semilla (cubre hasta el mes 31 con margen) y el **piloto supervisado de 6 meses**.
+  - Crecimiento por hitos: Mes 6 (fin piloto: 1.000 activos, $63.921 AUM, infra $0,61/usuario) → Mes 12 (5.500 activos, $442.537 AUM, infra $0,19/usuario) → Año 2 (SOM: 12.870 activos, $2,42 M AUM, infra $0,08/usuario).
+  - **Pedido al comité:** 1 banco fiduciario aliado (originación + exoneración P2C), **$250k** de capital semilla (cubre hasta el mes 31 con margen, ya absorbiendo DaycoCloud local) y el **piloto supervisado de 6 meses**.
 - **Hito 16:00:** Daniel entrega la palabra a **Ronald** para iniciar la demostración en vivo.
 
 ---
@@ -177,6 +178,7 @@ Mostrar la tabla de la lámina 13 resumiendo cada observación resuelta con evid
 | 10 | ¿Existe el sandbox en Venezuela? | David | No encontramos una figura formal en SUDEBAN. Proponemos un piloto supervisado con límites bajo la Res. 001.21 |
 | 11 | ¿No es esto una EIC que debería supervisar SUNAVAL? | David | Es el riesgo regulatorio abierto. Consulta formal antes del piloto, y sin acciones ni bolívares mientras no haya respuesta |
 | 12 | ¿Cuánto tiempo guardan mis datos si pido borrarlos? | David | La identificación y las operaciones, 10 años cifradas (Res. 010.25, art. 65). El resto se borra |
-| 13 | ¿Qué pasa si se cae la nube? | Daniel | Una zona: automático en minutos. La región: ≤ 4 h con los respaldos de la segunda región |
+| 13 | ¿Qué pasa si se cae el data center? | Daniel | Un nodo en Caracas: automático en minutos. Todo Caracas: ≤ 4 h activando el sitio alterno **Daycohost Valencia**, sin sacar datos del país |
 | 14 | ¿Cómo saben que la bitácora no se alteró? | Ronald | Cadena SHA-256 verificada todos los días, y `/salud/listo` devuelve 503 si se rompe (MO-05) |
 | 15 | ¿Qué hizo la IA en este proyecto? | Todos | Está en la bitácora: código, documentos y análisis. Cada cifra se validó ejecutando el código o contra la fuente primaria |
+| 16 | ¿Dónde se guardan los datos personales? ¿Cumplen con mantenerlos en Venezuela? | Daniel / David | Sí. Alojamos la Capa Bronce, BD y llaves en **Daycohost (`DaycoCloud` Caracas + Valencia, Tier III y PCI-DSS)** —el mismo ecosistema que usa la banca y los suiches locales— y ya presupuestamos 3× el benchmark AWS (~$605/mes en piloto), sujeto a cotización escrita y aprobación de SUDEBAN |
