@@ -121,7 +121,7 @@
     <tr><td><b>10</b></td><td>Registro y monitoreo</td><td>Bitácora con IP encadenada SHA-256, verificada <b>a diario</b> + issue automático si falla</td><td class="ok">Hecho</td></tr>
     <tr><td><b>11</b></td><td>Pruebas de seguridad</td><td>OWASP ZAP <b>semanal</b> (PCI pide trimestral), llaves &gt; 90 días y drift diarios</td><td class="parc">ASV / pentest</td></tr>
     <tr><td><b>12</b></td><td>Políticas y terceros</td><td>Calendario formal de controles, 7 runbooks, AOC de la pasarela</td><td class="parc">Parcial</td></tr>
-    <tr><td><b>1·2·5·9</b></td><td>Red, config, malware, físico</td><td>Nube AWS con VPC privada y Multi-AZ; control físico cubierto por proveedor</td><td class="pend">Producción</td></tr>
+    <tr><td><b>1·2·5·9</b></td><td>Red, config, malware, físico</td><td><b>Daycohost (DaycoCloud)</b> en Venezuela, Tier III + PCI-DSS físico y nube</td><td class="pend">Producción</td></tr>
   </table>
   <div class="nota"><b>Evidencia continua:</b> corrida programada en <code>main</code> (13-dic-2026), 5/5 jobs en verde · 118 pruebas · Matriz completa (Req. 1–12) en anexo.</div>
   <div class="pie"><span>InvierteYa · Equipo D · Fase 1A (Legal y Sandbox)</span><span>3 / 15</span></div>
@@ -143,8 +143,8 @@
       <li><b>Res. 001.21, art. 24:</b> bitácora con fecha, hora, IP y usuario</li>
       <li><b>Res. 083.12:</b> fideicomiso bancario; el banco aprueba cada lote</li>
       <li><b>Res. 063.15:</b> desglose de comisiones visible antes de pagar</li>
-      <li><b>CRBV art. 28 y 60:</b> centro de privacidad (ver, corregir, exportar, borrar y ver quién consultó tus datos)</li>
-      <li>Sin ley especial de datos: vía habeas data (TSJ, sent. 759/2025)</li></ul></div>
+      <li><b>CRBV art. 28 y 60:</b> centro de privacidad (ver, corregir, exportar, borrar y ver quién consultó tus datos; TSJ sent. 759/2025)</li>
+      <li><b>Residencia de datos (SUDEBAN, serie SIB-II):</b> BD principal y Capa Bronce alojadas en Venezuela (<b>Daycohost Caracas + Valencia</b>)</li></ul></div>
   </div>
   <div class="nota"><b>Anexo listo para Q&amp;A:</b> <code>S4_EquipoD_MatrizCumplimiento.pdf</code> detalla cada requisito PCI/SUDEBAN con enlace a prueba, job o archivo.</div>
   <div class="pie"><span>InvierteYa · Equipo D · Fase 1A (Legal y Sandbox)</span><span>4 / 15</span></div>
@@ -241,18 +241,18 @@
 <section class="l">
   <div class="fase">Fase 1B · 10:00–13:00 · Plan operativo (HA, SLA, RPO/RTO)</div>
   <h1>Operación: alta disponibilidad y continuidad del negocio</h1>
-  <div class="sub">AWS Multi-AZ (2 zonas) · PostgreSQL replicado · respaldos cifrados en una segunda región</div>
+  <div class="sub">Daycohost (DaycoCloud · Tier III y PCI-DSS) · Caracas primario + Valencia DR · 100% en Venezuela</div>
   <div class="grid g4">
     <div class="card osc"><div class="num">99,5%</div><div class="et">SLA mensual (3 h 39 min de presupuesto de error)</div></div>
     <div class="card"><div class="num">≤ 5 min</div><div class="et">RPO · pérdida máxima en BD</div></div>
-    <div class="card"><div class="num">≤ 4 h</div><div class="et">RTO · recuperación regional</div></div>
+    <div class="card"><div class="num">≤ 4 h</div><div class="et">RTO · contingencia Caracas → Valencia</div></div>
     <div class="card"><div class="num">0</div><div class="et">Pérdida en bitácora SHA-256</div></div>
   </div>
   <div class="grid g2" style="margin-top:18px">
-    <div class="card"><h3>¿Por qué 99,5% y no 99,9%?</h3><p>Dependemos de terceros críticos (pasarela de pagos y banco fiduciario). Prometemos únicamente el SLA que podemos controlar y defender con evidencia.</p></div>
+    <div class="card"><h3>Residencia de datos y SLA realista</h3><p>Cumplimos SUDEBAN alojando la Capa Bronce y llaves (HSM-as-a-Service) en <b>Daycohost Venezuela</b> (alternativa: Cirion CAR1). Prometemos 99,5% porque dependemos de pasarela y banco.</p></div>
     <div class="card"><h3>Recuperación por escenario</h3><ul>
-      <li><b>Caída de 1 zona:</b> conmutación automática en minutos (Fargate + RDS Multi-AZ)</li>
-      <li><b>Desastre regional:</b> restauración desde segunda región en ≤ 4 h con prueba trimestral</li></ul></div>
+      <li><b>Caída de 1 nodo en Caracas:</b> conmutación automática en minutos (contenedores + PostgreSQL HA)</li>
+      <li><b>Contingencia sitio primario:</b> activación en <b>Daycohost Valencia</b> en ≤ 4 h (sin sacar datos del país)</li></ul></div>
   </div>
   <div class="pie"><span>InvierteYa · Equipo D · Fase 1B (RegTech y Finanzas)</span><span>9 / 15</span></div>
 </section>
@@ -275,7 +275,7 @@
       <li>3. Drift de modelos de IA (PSI &gt; 0,2)</li>
       <li>4. Alteración detectada en bitácora SHA-256</li>
       <li>5. Credenciales o llaves KMS comprometidas</li>
-      <li>6. Caída de zona o región cloud</li>
+      <li>6. Caída de nodo o sitio primario (Caracas → Valencia)</li>
       <li>7. Incidente de seguridad o datos personales</li></ul></div>
   </div>
   <div class="nota"><b>Capacidad medida del prototipo:</b> 13,8 TPS (<code>docs/KPIS.md</code>) frente a un pico estimado &lt; 1,2 TPS con todo el SOM (12.870 usuarios).</div>
@@ -286,15 +286,15 @@
 <section class="l">
   <div class="fase">Fase 1B · 13:00–16:00 · Viabilidad financiera</div>
   <h1>Viabilidad: los números reales, sin maquillaje</h1>
-  <div class="sub">Modelo reproducible (<code>scripts/viabilidad.py</code>) · precios AWS y tarifario BCV citados</div>
+  <div class="sub">Modelo reproducible (<code>scripts/viabilidad.py</code>) · DaycoCloud (3× benchmark AWS) y tarifario BCV</div>
   <div class="grid g2">
     <div class="card">
       <h3>Resultado anual proyectado (USD)</h3>
-      <div class="fila-b"><span>Año 1 · 5.500 usuarios</span><div class="barra" style="width:185px;background:var(--rojo)"></div><span class="v">−85.754</span></div>
-      <div class="fila-b"><span>Año 2 · 12.870 (SOM)</span><div class="barra" style="width:250px;background:var(--rojo)"></div><span class="v">−116.987</span></div>
-      <div class="fila-b"><span>Año 3 · 19.305 usuarios</span><div class="barra" style="width:14px;background:var(--rojo)"></div><span class="v">−5.548</span></div>
-      <p style="margin-top:14px"><span class="chip">Equilibrio: mes 31</span> &nbsp; <span class="chip">Capital requerido: ~$210k</span></p>
-      <p style="margin-top:12px; font-size:15.5px"><b>Nube AWS:</b> ~$202/mes en piloto y ~$354/mes con el SOM (&lt; $0,03/usuario). La infraestructura no es el cuello de botella.</p>
+      <div class="fila-b"><span>Año 1 · 5.500 usuarios</span><div class="barra" style="width:181px;background:var(--rojo)"></div><span class="v">−90.898</span></div>
+      <div class="fila-b"><span>Año 2 · 12.870 (SOM)</span><div class="barra" style="width:250px;background:var(--rojo)"></div><span class="v">−125.339</span></div>
+      <div class="fila-b"><span>Año 3 · 19.305 usuarios</span><div class="barra" style="width:28px;background:var(--rojo)"></div><span class="v">−14.213</span></div>
+      <p style="margin-top:14px"><span class="chip">Equilibrio: mes 31</span> &nbsp; <span class="chip">Capital requerido: ~$230k</span></p>
+      <p style="margin-top:12px; font-size:15.5px"><b>DaycoCloud local (supuesto 3× AWS):</b> ~$605/mes en piloto y ~$1.063/mes con el SOM ($0,08/usuario; sujeto a cotización B2B).</p>
     </div>
     <div class="card osc">
       <h3>5 fuentes de ingreso y hallazgo clave</h3><ul>
@@ -313,14 +313,14 @@
   <div class="sub">Crecimiento controlado de piloto supervisado a escala operativa (meses 1 a 12)</div>
   <table class="compact" style="margin-bottom:16px">
     <tr><th>Hito</th><th>Usuarios activos</th><th>AUM acumulado</th><th>TPS pico / Contenedores</th><th>Costo infra / usuario</th></tr>
-    <tr><td><b>Mes 6 (Fin piloto)</b></td><td>1.000</td><td>$63.921</td><td>&lt; 0,1 TPS · 2 tareas</td><td>$0,20/mes</td></tr>
-    <tr><td><b>Mes 12 (Año 1)</b></td><td>5.500 (43% SOM)</td><td>$442.537</td><td>&lt; 0,5 TPS · 4 tareas</td><td>$0,06/mes</td></tr>
-    <tr><td><b>Año 2 (SOM)</b></td><td>12.870</td><td>$2,42 M</td><td>&lt; 1,2 TPS (cap. 13,8) · 4 tareas</td><td>&lt; $0,03/mes</td></tr>
+    <tr><td><b>Mes 6 (Fin piloto)</b></td><td>1.000</td><td>$63.921</td><td>&lt; 0,1 TPS · 2 nodos</td><td>$0,61/mes</td></tr>
+    <tr><td><b>Mes 12 (Año 1)</b></td><td>5.500 (43% SOM)</td><td>$442.537</td><td>&lt; 0,5 TPS · 4 nodos</td><td>$0,19/mes</td></tr>
+    <tr><td><b>Año 2 (SOM)</b></td><td>12.870</td><td>$2,42 M</td><td>&lt; 1,2 TPS (cap. 13,8) · 4 nodos</td><td>$0,08/mes</td></tr>
   </table>
   <div class="grid g3">
     <div class="card osc"><div class="num">1</div><div class="et">Banco fiduciario aliado</div><p style="margin-top:6px">Contrato marco con originación ($5) y exoneración de P2C.</p></div>
     <div class="card"><div class="num">$250k</div><div class="et">Capital semilla</div><p style="margin-top:6px">Cubre hasta el equilibrio (mes 31) con margen de seguridad.</p></div>
-    <div class="card"><div class="num">6 meses</div><div class="et">Piloto supervisado</div><p style="margin-top:6px">Bajo Res. 001.21, SAQ A firmado, MFA operadores y consulta SUNAVAL.</p></div>
+    <div class="card"><div class="num">6 meses</div><div class="et">Piloto supervisado</div><p style="margin-top:6px">Res. 001.21, SAQ A, MFA operadores, DaycoCloud en VE y consulta SUNAVAL.</p></div>
   </div>
   <div class="pie"><span>InvierteYa · Equipo D · Hito 16:00: paso a demostración en vivo</span><span>12 / 15</span></div>
 </section>
@@ -395,7 +395,7 @@
       <ul>
         <li><b>Volumen no es ingreso:</b> corregir el SOM de $3,09 M (aportes) a ~$48k B2C transformó nuestro modelo hacia originación bancaria y B2B.</li>
         <li><b>Los rieles mandan el margen:</b> entender el costo de tarjeta vs. el tope BCV de Pago Móvil P2C (1,5%) definió qué riel promueve el producto.</li>
-        <li><b>Escalar con rigor:</b> la nube cuesta &lt; $0,03/usuario, pero el equilibrio real llega en el mes 31 y exige alianzas sólidas.</li>
+        <li><b>Escalar con rigor:</b> incluso con nube local en Venezuela (DaycoCloud, $0,08/usuario), el equilibrio real llega en el mes 31 y exige alianzas sólidas.</li>
       </ul>
     </div>
     <div class="card" style="background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.18); color:#fff">
